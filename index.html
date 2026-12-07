@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>BI da Casa — 01BETS</title>
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+
+<!-- ========== TELA DE ACESSO ========== -->
+<div id="gate">
+  <div class="card">
+    <h1>BI da Casa</h1>
+    <p class="gate-note">Painel em tempo real sobre a API de analytics da sua Casa.</p>
+
+    <div id="gateErr" class="errbox hid"></div>
+
+    <div class="gate-f">
+      <label class="lb" for="gToken">Token da API</label>
+      <input class="fld mono" id="gToken" type="password" autocomplete="off" spellcheck="false"
+             placeholder="cole aqui o token gerado em Acesso à API">
+    </div>
+
+    <div class="gate-f">
+      <label class="lb" for="gBase">Endereço da API</label>
+      <input class="fld mono" id="gBase" type="text" spellcheck="false"
+             value="https://01bets.site/api/analytics/v1">
+    </div>
+
+    <div class="row">
+      <button class="btn pri" id="gEnter">Entrar</button>
+      <button class="btn" id="gTest">Testar conexão</button>
+      <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--tx-2);cursor:pointer">
+        <input type="checkbox" id="gRemember" checked> Lembrar neste navegador
+      </label>
+    </div>
+
+    <details class="adv">
+      <summary>Usar um intermediário (resolve bloqueio de CORS)</summary>
+      <div style="margin-top:12px">
+        <label class="lb" for="gProxy">Endereço do Worker</label>
+        <input class="fld mono" id="gProxy" type="text" spellcheck="false"
+               placeholder="https://seu-worker.workers.dev">
+        <p style="font-size:12.5px;color:var(--tx-2);margin:8px 0 0">
+          Preencha só se os dados não carregarem direto. Com o Worker guardando o token,
+          deixe o campo Token em branco.
+        </p>
+      </div>
+    </details>
+
+    <div class="warnbox">
+      O token fica salvo apenas neste navegador, em localStorage. Ele nunca é enviado
+      para o GitHub nem para qualquer outro servidor além do endereço acima. Em
+      computador compartilhado, desmarque “Lembrar neste navegador”.
+    </div>
+  </div>
+</div>
+
+<!-- ========== APLICAÇÃO ========== -->
+<div id="shell" class="hid">
+  <nav id="side">
+    <div class="brand"><b>BI da Casa</b><span id="brandCtx">—</span></div>
+
+    <div class="navgrp">Painéis</div>
+    <button class="nav" data-view="caixa">Caixa em tempo real</button>
+    <button class="nav" data-view="semanal">Comissões por semana</button>
+    <button class="nav" data-view="saldos">Resultado por usuário</button>
+
+    <div class="navgrp">Consultas</div>
+    <button class="nav" data-view="console">Console de endpoints</button>
+    <button class="nav" data-view="livre">Caminho livre</button>
+
+    <div class="navgrp">Integrações</div>
+    <button class="nav" data-view="pq">Gerador Power Query</button>
+    <button class="nav" data-view="mcp">Perguntas para o MCP</button>
+
+    <div class="spacer"></div>
+    <div class="navgrp">Sessão</div>
+    <button class="nav" data-view="cfg">Configuração</button>
+    <button class="nav" id="btnOut">Sair e apagar token</button>
+  </nav>
+
+  <main id="main">
+    <div id="globalErr" class="errbox hid"></div>
+    <div id="view"></div>
+  </main>
+</div>
+
+<script src="assets/app.js"></script>
+</body>
+</html>
