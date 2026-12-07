@@ -22,20 +22,16 @@ Guarde as duas coisas que aparecem, porque elas só aparecem uma vez:
 
 Nunca coloque nenhum dos dois dentro do repositório.
 
-## 2. Publicar no GitHub Pages
+## 2. Onde está publicado
 
-```bash
-git init
-git add .
-git commit -m "BI da Casa"
-git branch -M main
-git remote add origin https://github.com/SEU-USUARIO/bi-casa.git
-git push -u origin main
-```
+| O quê | Endereço |
+|---|---|
+| Painel | https://gestaopriscilapsa.github.io/BI.site/ |
+| Repositório | https://github.com/gestaopriscilapsa/BI.site |
+| Intermediário | https://bi-casa-proxy.gestaopriscilapsa.workers.dev |
+| Pasta local | `C:\Users\nilso\Documents\BI.site` |
 
-No repositório: **Settings → Pages → Source: Deploy from a branch → Branch: `main` / `(root)` → Save**.
-
-Em um ou dois minutos a página fica em `https://SEU-USUARIO.github.io/bi-casa/`.
+O GitHub Pages publica a branch `main` a partir da raiz.
 
 > O repositório pode ser público sem problema: não há nenhuma credencial nele.
 > O token é digitado por você e guardado apenas no seu navegador. Quem abrir a
@@ -43,29 +39,39 @@ Em um ou dois minutos a página fica em `https://SEU-USUARIO.github.io/bi-casa/`
 
 ## 3. Entrar
 
-Abra a página, cole o token, clique em **Testar conexão**.
+Abra o painel, cole o token, clique em **Testar conexão**, depois em **Entrar**.
+Não há mais nada a configurar: o intermediário já vem preenchido.
 
-- **Funcionou** → clique em Entrar. Terminou.
-- **Erro de CORS** → a API não autoriza chamadas vindas do GitHub Pages. Siga o passo 4.
-- **401 ou 403** → token incorreto, expirado ou revogado. Crie outra chave.
+Se der **401 ou 403**, o token está incorreto, expirado ou revogado — crie outra chave.
 
-## 4. Só se der erro de CORS: publicar o intermediário
+## 4. O intermediário (já no ar)
 
-A pasta `worker/` tem um Cloudflare Worker que fica entre a página e a API.
-Plano gratuito cobre folgadamente este uso.
+A API da 01BETS não autoriza chamadas de navegador vindas do GitHub Pages: é um
+bloqueio de CORS, e ele acontece antes de a API olhar a autenticação. Por isso a
+página não fala direto com a API. Ela fala com um Cloudflare Worker, e o Worker
+fala com a API — conversa de servidor para servidor, onde CORS não se aplica.
 
-```bash
-npm i -g wrangler
-wrangler login
-cd worker
-wrangler deploy
-wrangler secret put ANALYTICS_TOKEN     # cole o token da API
-wrangler secret put ALLOWED_ORIGIN      # https://SEU-USUARIO.github.io
-```
+O código está em `worker/worker.js` e já está publicado. Ele só repassa `GET`,
+e só aceita chamadas vindas de `https://gestaopriscilapsa.github.io`.
 
-Copie o endereço que o `wrangler deploy` imprime e informe em **Configuração →
-Intermediário**. Com o token guardado no Worker, **deixe o campo Token em branco**:
-assim ele nunca chega ao navegador. Essa é a configuração mais segura das duas.
+### Opcional: esconder o token do navegador
+
+Hoje o token sai do seu navegador em cada chamada. Para que ele nunca mais saia
+de lá, guarde-o no próprio Worker:
+
+1. No painel da Cloudflare, abra o Worker `bi-casa-proxy`.
+2. **Settings → Variables and Secrets → Add**, tipo **Secret**.
+3. Nome `ANALYTICS_TOKEN`, valor: o token da API. Salve e implante.
+4. No painel, em **Configuração**, apague o campo Token e salve.
+
+A partir daí o token fica só na Cloudflare. Se a melhor opção for essa, vale
+fazer — mas o painel funciona sem isso.
+
+### Se um dia a API liberar o acesso direto
+
+Se o 01BETS passar a autorizar a origem `https://gestaopriscilapsa.github.io`,
+o intermediário deixa de ser necessário: basta apagar o campo **Intermediário**
+em Configuração.
 
 ---
 
@@ -99,6 +105,8 @@ assim ele nunca chega ao navegador. Essa é a configuração mais segura das dua
 - No Power BI publicado no serviço, o teto é de **8 atualizações agendadas por
   dia no Pro** e **48 no Premium por usuário ou capacidade Fabric** — ou seja,
   no melhor caso uma atualização a cada 30 minutos.
+- O Power BI fala **direto** com a API, sem passar pelo intermediário: CORS é uma
+  regra de navegador, e o Power BI não é um navegador.
 
 ## Sobre o token
 
@@ -115,7 +123,7 @@ assim ele nunca chega ao navegador. Essa é a configuração mais segura das dua
 index.html            tela de acesso e estrutura do painel
 assets/app.js         cliente da API, painéis, console, gerador Power Query
 assets/styles.css     estilos, com modo claro e escuro automáticos
-worker/worker.js      intermediário opcional (Cloudflare Worker)
+worker/worker.js      intermediário entre a página e a API (Cloudflare Worker)
 worker/wrangler.toml  configuração do deploy do Worker
 .nojekyll             impede o GitHub Pages de processar os arquivos
 ```
