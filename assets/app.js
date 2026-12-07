@@ -6,11 +6,15 @@
 /* ---------------------------------------------------------------- config */
 const LS = 'bi01.cfg.v1';
 const DEF_BASE = 'https://01bets.site/api/analytics/v1';
+/* A API da 01BETS nao autoriza chamadas vindas deste endereco (CORS), entao a
+   pagina fala com o Worker e o Worker fala com a API. Deixe em branco apenas
+   se um dia a API passar a liberar a origem desta pagina. */
+const DEF_PROXY = 'https://bi-casa-proxy.gestaopriscilapsa.workers.dev';
 const MAX_SPAN = 31;          // teto da API, em dias, por consulta
 const MAX_PAGES = 25;         // trava de segurança da paginação por cursor
 
 const cfg = {
-  token: '', base: DEF_BASE, proxy: '', remember: true,
+  token: '', base: DEF_BASE, proxy: DEF_PROXY, remember: true,
   interval: 60, autoOn: true
 };
 
@@ -1293,8 +1297,8 @@ function readGate() {
 function wire() {
   $('#gEnter').addEventListener('click', () => {
     readGate();
-    if (!cfg.token && !cfg.proxy) {
-      showGate(new ApiError('Informe o token da API, ou o endereço de um Worker que já guarde o token.', 'http', 0, null));
+    if (!cfg.token && !cfg.proxyHasToken) {
+      showGate(new ApiError('Cole o token da API para entrar.', 'http', 0, null));
       return;
     }
     saveCfg(); showApp();
@@ -1336,5 +1340,6 @@ function wire() {
 }
 
 loadCfg();
+if (!cfg.proxy) cfg.proxy = DEF_PROXY;
 wire();
-if (cfg.token || cfg.proxy) showApp(); else showGate(null);
+if (cfg.token) showApp(); else showGate(null);
