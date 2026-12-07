@@ -74,6 +74,26 @@ const MONEY_RE = /(amount|valor|total|stake|prize|premio|prêmio|commission|comi
 const DATEISH_RE = /(^|_)(at|date|data|from|to|createdAt|updatedAt|settledAt|closedAt)$/i;
 const isMoneyKey = k => MONEY_RE.test(k) && !/count|qtd|quantity|id$/i.test(k);
 
+/* Detecta o engano mais comum: colar o comando de teste, uma URL ou o
+   cabecalho inteiro no lugar do token. */
+function tokenParecErrado(t) {
+  const v = String(t || '').trim();
+  if (!v) return 'Cole o token da API para entrar.';
+  if (/^curl\b/i.test(v))
+    return 'Isso é o comando curl da "Primeira consulta", não o token. Aquele comando não contém o token: onde apareceria o valor está escrito $ANALYTICS_TOKEN. O token é a sequência que a plataforma mostra uma única vez, ao criar a chave.';
+  if (/\$ANALYTICS_TOKEN/i.test(v))
+    return 'O texto colado ainda tem $ANALYTICS_TOKEN, que é só um espaço reservado. Cole a sequência que a plataforma mostrou ao criar a chave.';
+  if (/bearer/i.test(v))
+    return 'Cole apenas o token, sem a palavra Bearer e sem o resto do cabeçalho Authorization.';
+  if (/^https?:\/\//i.test(v))
+    return 'Isso é um endereço, não o token. O endereço da API já está preenchido no campo de cima.';
+  if (/\s/.test(v))
+    return 'O token não tem espaços nem quebras de linha. Parece que veio um comando ou uma frase inteira junto. Cole somente a sequência que a plataforma mostrou ao criar a chave.';
+  if (v.length < 16)
+    return 'Esse token parece curto demais, como se a cópia tivesse vindo pela metade. Confira se copiou a sequência inteira.';
+  return null;
+}
+
 /* -------------------------------------------------------------- erro HTTP */
 class ApiError extends Error {
   constructor(msg, kind, status, body) {
@@ -1297,8 +1317,9 @@ function readGate() {
 function wire() {
   $('#gEnter').addEventListener('click', () => {
     readGate();
-    if (!cfg.token && !cfg.proxyHasToken) {
-      showGate(new ApiError('Cole o token da API para entrar.', 'http', 0, null));
+    const aviso = tokenParecErrado(cfg.token);
+    if (aviso) {
+      showGate(new ApiError(aviso, 'http', 0, null));
       return;
     }
     saveCfg(); showApp();
@@ -1308,6 +1329,8 @@ function wire() {
 
   $('#gTest').addEventListener('click', async (ev) => {
     readGate();
+    const aviso = tokenParecErrado(cfg.token);
+    if (aviso) { showGate(new ApiError(aviso, 'http', 0, null)); return; }
     const b = ev.target; b.disabled = true; b.textContent = 'testando…';
     try {
       const c = unwrap(await apiGet('context')) || {};
