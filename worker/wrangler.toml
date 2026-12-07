@@ -1,0 +1,7 @@
+name = "bi-casa-proxy"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+
+# Os valores sensíveis NÃO vão aqui. Use:
+#   wrangler secret put ANALYTICS_TOKEN
+#   wrangler secret put ALLOWED_ORIGIN
