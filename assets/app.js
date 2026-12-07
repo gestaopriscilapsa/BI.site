@@ -1365,4 +1365,8 @@ function wire() {
 loadCfg();
 if (!cfg.proxy) cfg.proxy = DEF_PROXY;
 wire();
-if (cfg.token) showApp(); else showGate(null);
+/* Um token salvo que claramente nao e um token leva de volta ao portao com a
+   explicacao, em vez de deixar a pagina repetindo 401 sem dizer o porque. */
+const avisoSalvo = cfg.token ? tokenParecErrado(cfg.token) : null;
+if (cfg.token && !avisoSalvo) showApp();
+else showGate(avisoSalvo ? new ApiError(avisoSalvo, 'http', 0, null) : null);
