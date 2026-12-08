@@ -399,11 +399,18 @@ function pintaKpis() {
     'Já começaram e ainda têm apostas pendentes', '', el('span', { class: 'ponto-vivo' })));
   c.appendChild(kpi('Valor apostado', apostado == null ? '—' : dinCurto(apostado),
     'Pela data da aposta, sem canceladas e anuladas'));
+  const quantas = d ? inteiro(d.liquidados) + ' de ' + inteiro(d.liquidados + d.abertos) + ' apostas' : '';
   c.appendChild(kpi('Pago aos apostadores', pago == null ? '—' : dinCurto(pago),
-    'Valor creditado nas apostas já liquidadas'));
+    d ? 'Creditado nas ' + quantas + ' já liquidadas' : 'Valor creditado nas apostas já liquidadas'));
   c.appendChild(kpi('Resultado bruto', bruto == null ? '—' : dinCurto(bruto),
-    'Apostado menos pago, nas mesmas apostas liquidadas. Antes de custos e impostos',
+    d ? 'Apostado menos pago, só nas ' + quantas + ' liquidadas. Antes de custos e impostos'
+      : 'Apostado menos pago, nas mesmas apostas liquidadas',
     bruto == null ? '' : (bruto > 0 ? 'pos' : bruto < 0 ? 'neg' : '')));
+  if (d && d.abertos) {
+    c.appendChild(el('div', { class: 'limite', style: 'grid-column:1/-1;margin-top:0' },
+      inteiro(d.abertos) + ' apostas do período ainda estão em aberto, somando ' +
+      dinCurto(d.apostadoAberto) + '. O resultado bruto acima é parcial e vai mudar conforme elas liquidam.'));
+  }
 }
 
 function pintaHoras() {
