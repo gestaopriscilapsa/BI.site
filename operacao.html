@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#185fa5">
+<title>Operação ao vivo — 01BETS</title>
+<link rel="stylesheet" href="assets/operacao.css">
+</head>
+<body>
+
+<header id="topo">
+  <div class="topo-l1">
+    <button class="periodo-btn" id="btnPeriodo" aria-label="Escolher período">
+      <span id="rotPeriodo">Hoje</span><span aria-hidden="true">▾</span>
+    </button>
+    <div class="estado" id="estado">
+      <span class="bolha" id="bolha"></span><span id="rotEstado">iniciando</span>
+    </div>
+  </div>
+  <div class="topo-l2">
+    <span id="ultimaAtt">—</span>
+    <button id="btnAtualizar" style="background:none;border:0;color:var(--ac);font-size:12px;cursor:pointer;padding:4px 0;min-height:32px">Atualizar agora</button>
+    <span id="freq"></span>
+  </div>
+  <div id="faixa" class="hid"></div>
+</header>
+
+<main>
+  <!-- ======================= GERAL ======================= -->
+  <section class="tela on" id="telaGeral" aria-label="Visão geral">
+    <div class="kpis" id="kpis"></div>
+    <div class="card">
+      <div class="titulo-grafico">Quanto foi apostado e pago em cada hora?</div>
+      <p class="sub" id="subHora">—</p>
+      <div class="g-wrap"><svg class="g" id="gHora" role="img" aria-label="Apostado e pago por hora"></svg></div>
+      <div class="leg">
+        <span><i style="background:#185fa5"></i>Apostado (hora da aposta)</span>
+        <span><i style="background:#ba7517"></i>Pago (hora da liquidação)</span>
+      </div>
+      <div class="tip" id="tipHora">Toque em uma hora do gráfico para ver os valores exatos.</div>
+    </div>
+    <div class="card">
+      <div class="titulo-grafico">Quais jogos tiveram maior movimento?</div>
+      <p class="sub">Por valor apostado no período. Toque para ver a partida.</p>
+      <div class="lista" id="topJogos"></div>
+    </div>
+  </section>
+
+  <!-- ======================= AO VIVO ======================= -->
+  <section class="tela" id="telaVivo" aria-label="Jogos ao vivo">
+    <div class="barra-f">
+      <input class="campo" id="buscaTime" type="search" placeholder="Buscar time…" aria-label="Buscar time">
+    </div>
+    <div class="seg" role="group" aria-label="Ordenação">
+      <button id="ordMov" class="on">Maior movimento</button>
+      <button id="ordHora">Horário de início</button>
+    </div>
+    <div class="chips" id="chipsVivo" style="margin-top:11px"></div>
+    <div class="barra-f">
+      <button class="btn" id="btnFiltroVivo">Filtrar por campeonato</button>
+    </div>
+    <div class="lista" id="listaVivo"></div>
+  </section>
+
+  <!-- ======================= HISTÓRICO ======================= -->
+  <section class="tela" id="telaHist" aria-label="Análise histórica">
+    <div class="card">
+      <label class="lb" for="selRank">Ordenar o ranking por</label>
+      <select class="campo" id="selRank">
+        <option value="pago">Mais dinheiro pago</option>
+        <option value="freq">Maior frequência de prêmio</option>
+        <option value="lucro">Maior lucro dos apostadores</option>
+        <option value="casa">Maior resultado bruto da plataforma</option>
+      </select>
+      <label class="lb" for="selNivel">Comparar</label>
+      <select class="campo" id="selNivel">
+        <option value="campeonato">Campeonatos</option>
+        <option value="partida">Partidas</option>
+        <option value="mercado">Mercados e seleções</option>
+      </select>
+      <div class="barra-f" style="margin-top:14px;margin-bottom:0">
+        <button class="btn" id="btnFiltroHist">Filtros</button>
+      </div>
+    </div>
+    <div class="chips" id="chipsHist"></div>
+    <div class="card">
+      <div class="titulo-grafico" id="tituloRank">—</div>
+      <p class="sub" id="subRank">—</p>
+      <div class="barras" id="barras"></div>
+    </div>
+  </section>
+</main>
+
+<!-- folha de filtros -->
+<div id="folha" role="dialog" aria-modal="true" aria-label="Filtros">
+  <div class="folha-c">
+    <h2 id="folhaTitulo">Filtros</h2>
+    <div id="folhaCorpo"></div>
+    <div class="folha-acoes">
+      <button class="btn" id="folhaLimpar">Limpar</button>
+      <button class="btn pri" id="folhaAplicar">Aplicar</button>
+    </div>
+  </div>
+</div>
+
+<!-- detalhe da partida / composição da barra -->
+<div id="detalhe" role="dialog" aria-modal="true" aria-label="Detalhe">
+  <div class="det-topo">
+    <button class="voltar" id="btnVoltar">← Voltar</button>
+    <strong id="detTitulo" style="font-weight:500;font-size:15px"></strong>
+  </div>
+  <main id="detCorpo"></main>
+</div>
+
+<nav id="nav" aria-label="Seções">
+  <button data-tela="geral" class="on"><span class="ic" aria-hidden="true">▦</span>Geral</button>
+  <button data-tela="vivo"><span class="ic" aria-hidden="true">◉</span>Ao vivo</button>
+  <button data-tela="hist"><span class="ic" aria-hidden="true">▤</span>Histórico</button>
+</nav>
+
+<script src="assets/operacao.js"></script>
+</body>
+</html>
