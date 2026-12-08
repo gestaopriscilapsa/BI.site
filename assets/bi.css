@@ -173,3 +173,64 @@ svg.g{display:block;width:100%;height:auto;touch-action:pan-y}
   .dest{grid-template-columns:repeat(4,minmax(0,1fr))}
   .d .v{font-size:24px}
 }
+
+/* ---------------------------------------------------- bilhete desenhado */
+.bilhetes{display:grid;grid-template-columns:1fr;gap:12px}
+@media(min-width:760px){.bilhetes{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1100px){.bilhetes{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.blt{background:var(--sf2);border:1px solid var(--ln2);border-radius:4px;position:relative;
+     padding:0 0 2px;overflow:hidden;min-width:0}
+.blt::before,.blt::after{content:"";position:absolute;left:0;right:0;height:6px;
+     background:radial-gradient(circle at 5px 0, transparent 0 5px, var(--bg) 5px) repeat-x;
+     background-size:10px 6px}
+.blt::before{top:0;transform:rotate(180deg)}
+.blt::after{bottom:0}
+.blt-c{padding:16px 14px 18px}
+.blt-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;
+     padding-bottom:10px;border-bottom:1px dashed var(--ln2)}
+.blt-marca{font-size:12px;font-weight:500;letter-spacing:.08em;color:var(--lima)}
+.blt-cod{font-family:var(--mono);font-size:15px;font-weight:500;letter-spacing:.04em}
+.blt-meta{font-size:11px;color:var(--tx3);margin-top:3px;text-align:right}
+.blt-sel{padding:11px 0;border-bottom:1px dashed var(--ln);display:flex;gap:10px;align-items:flex-start}
+.blt-sel:last-of-type{border-bottom:1px dashed var(--ln2)}
+.blt-ic{width:18px;height:18px;border-radius:50%;flex:none;display:flex;align-items:center;
+     justify-content:center;font-size:11px;margin-top:2px;border:1px solid}
+.blt-ic.g{background:var(--lima-d);border-color:var(--lima);color:var(--lima)}
+.blt-ic.p{background:#2b1413;border-color:var(--neg);color:var(--neg)}
+.blt-ic.a{background:var(--amb-d);border-color:var(--amb);color:var(--amb)}
+.blt-sel-c{min-width:0;flex:1}
+.blt-liga{font-size:10.5px;color:var(--tx3);text-transform:uppercase;letter-spacing:.03em;
+     overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.blt-jogo{font-size:13px;margin-top:2px;overflow-wrap:anywhere}
+.blt-merc{font-size:12px;color:var(--tx2);margin-top:3px;overflow-wrap:anywhere}
+.blt-merc b{color:var(--tx);font-weight:500}
+.blt-odd{font-family:var(--mono);font-size:12.5px;color:var(--tx);flex:none;align-self:flex-start;
+     margin-top:2px}
+.blt-lin{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:7px 0}
+.blt-lin .r{color:var(--tx2)}
+.blt-lin .v{font-variant-numeric:tabular-nums;font-weight:500}
+.blt-tot{border-top:1px dashed var(--ln2);margin-top:6px;padding-top:9px}
+.blt-sit{margin-top:11px;text-align:center;font-size:12px;padding:7px;border-radius:6px;
+     letter-spacing:.04em;text-transform:uppercase;font-weight:500}
+.blt-sit.g{background:var(--lima-d);color:var(--lima)}
+.blt-sit.p{background:#2b1413;color:var(--neg)}
+.blt-sit.a{background:var(--amb-d);color:var(--amb)}
+.blt-sit.n{background:var(--sf3);color:var(--tx2)}
+.blt-carregando{font-size:12px;color:var(--tx3);padding:10px 0;text-align:center}
+.blt-abrir{width:100%;margin:12px 0 4px;font-size:12.5px;padding:10px}
+
+/* ------------------------------------------- rentabilidade por semana */
+.ren{display:flex;flex-direction:column;gap:9px}
+.ren-s{background:var(--sf);border:1px solid var(--ln);border-radius:var(--r);padding:11px 12px}
+.ren-c{display:flex;justify-content:space-between;align-items:baseline;gap:10px;
+       font-size:13px;margin-bottom:9px}
+.ren-c b{font-weight:500}
+.ren-c span{font-variant-numeric:tabular-nums;font-weight:500}
+.ren-c .pos{color:var(--pos)}.ren-c .neg{color:var(--neg)}
+.ren-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 6px}
+.ren-g>div{min-width:0}
+.ren-g i{display:block;font-style:normal;font-size:10.5px;color:var(--tx3);
+         overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ren-g u{display:block;text-decoration:none;font-size:13.5px;margin-top:2px;
+         font-variant-numeric:tabular-nums}
+.ren-g u.pos{color:var(--pos)}.ren-g u.neg{color:var(--neg)}

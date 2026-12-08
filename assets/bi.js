@@ -189,6 +189,7 @@ async function carregarFatos(aviso) {
       odd: t.totalOdds != null && t.totalOdds !== '' ? Number(t.totalOdds) : null,
       canal: t.placementChannel || t.originChannel || null,
       metodo: t.creationMethod || null, modo: t.mode || null, user: t.userId,
+      cod: t.code || t.ticketCode || t.barcode || t.externalId || t.shortId || null,
       criado: t.createdAt, mudado: t.updatedAt
     }));
     if (aviso) aviso('bilhetes: ' + int(bil.size));
@@ -240,7 +241,8 @@ async function carregarFatos(aviso) {
       horaAposta: b.criado ? new Date(b.criado).getHours() : null,
       horaPag: b.mudado ? new Date(b.mudado).getHours() : null,
       st: b.st, liquidado: liquidado, stake: b.stake, pago: b.pago, odd: b.odd,
-      canal: b.canal, metodo: b.metodo, modo: b.modo, user: b.user, pernas: q
+      canal: b.canal, metodo: b.metodo, modo: b.modo, user: b.user, pernas: q,
+      cod: b.cod
     };
     if (q === 1 && sel) {
       simples.push(Object.assign(base, {
@@ -248,7 +250,8 @@ async function carregarFatos(aviso) {
         ligaId: sel.leagueName || '?', mercado: sel.marketLabel || sel.market || '?',
         mercadoId: sel.market || '?', selecao: sel.selectionLabel || sel.outcome || '',
         linha: sel.point || '', partida: (sel.homeTeamLabel || '?') + ' × ' + (sel.awayTeamLabel || '?'),
-        selStatus: sel.status
+        selStatus: sel.status,
+        pernasDet: [perna(sel)]
       }));
     } else if (q > 1) multiplos.push(base);
   });
@@ -731,32 +734,151 @@ function abreBilhetes(g, m) {
   c.appendChild(blocoBilhetes(g.rows));
   $('#det').scrollTop = 0;
 }
+function perna(sel) {
+  return {
+    liga: sel.leagueLabel || sel.leagueName || '',
+    partida: (sel.homeTeamLabel || sel.homeTeam || '?') + ' × ' + (sel.awayTeamLabel || sel.awayTeam || '?'),
+    mercado: sel.marketLabel || sel.market || '',
+    selecao: sel.selectionLabel || sel.outcome || '',
+    linha: sel.point != null && sel.point !== '' ? String(sel.point) : '',
+    odd: sel.odds != null && sel.odds !== '' ? Number(sel.odds) : null,
+    st: sel.status || null,
+    hora: sel.commenceTime || null
+  };
+}
+function classeSt(st) {
+  if (st === 'WON') return 'g';
+  if (st === 'LOST') return 'p';
+  if (st === 'CASHED_OUT') return 'a';
+  return 'n';
+}
+function rotuloSt(st) {
+  if (st === 'WON') return 'Bilhete premiado';
+  if (st === 'LOST') return 'Bilhete perdido';
+  if (st === 'CASHED_OUT') return 'Encerrado antes do fim';
+  if (st === 'PENDING') return 'Em aberto';
+  return st || 'sem situação';
+}
+function iconePerna(st) {
+  const c = classeSt(st);
+  const ch = st === 'WON' ? '✓' : st === 'LOST' ? '✕' : st === 'CASHED_OUT' ? '↩' : '·';
+  return el('span', { class: 'blt-ic ' + (c === 'n' ? 'a' : c) }, ch);
+}
+function codigo(r) {
+  if (r.cod) return String(r.cod);
+  return String(r.id).replace(/[^0-9A-Za-z]/g, '').slice(-8).toUpperCase();
+}
+
+/* legs on demand: ticket-selections has no ticketId filter, so we read the
+   cambista's selections for the period once and keep them by ticket */
+const CACHE_PERNAS = new Map();   /* userId -> Map(ticketId -> [perna]) */
+async function pernasDoUsuario(userId) {
+  if (CACHE_PERNAS.has(userId)) return CACHE_PERNAS.get(userId);
+  const porBilhete = new Map();
+  await percorre('ticket-selections',
+    { from: S.de, to: S.ate, pageSize: PG, userId: userId },
+    lote => lote.forEach(sel => {
+      const k = sel.ticketId;
+      if (!porBilhete.has(k)) porBilhete.set(k, []);
+      porBilhete.get(k).push(perna(sel));
+    }));
+  CACHE_PERNAS.set(userId, porBilhete);
+  return porBilhete;
+}
+
+function desenhaPernas(host, lista) {
+  host.innerHTML = '';
+  lista.forEach(l => {
+    const c = el('div', { class: 'blt-sel-c' }, [
+      l.liga ? el('div', { class: 'blt-liga' }, l.liga) : null,
+      el('div', { class: 'blt-jogo' }, l.partida),
+      el('div', { class: 'blt-merc' }, [
+        document.createTextNode((l.mercado || 'mercado não informado') + ' · '),
+        el('b', {}, (l.selecao || '—') + (l.linha ? ' ' + l.linha : ''))
+      ])
+    ].filter(Boolean));
+    host.appendChild(el('div', { class: 'blt-sel' }, [
+      iconePerna(l.st), c,
+      el('div', { class: 'blt-odd' }, l.odd != null ? dec(l.odd) : '—')
+    ]));
+  });
+}
+
+function desenhaBilhete(r) {
+  const lucro = r.pago - r.stake;
+  const cs = classeSt(r.st);
+  const nome = nomeDe('user', r.user);
+  const blt = el('div', { class: 'blt' });
+  const c = el('div', { class: 'blt-c' });
+
+  c.appendChild(el('div', { class: 'blt-top' }, [
+    el('div', {}, [
+      el('div', { class: 'blt-marca' }, '01BETS'),
+      el('div', { class: 'blt-cod' }, codigo(r))
+    ]),
+    el('div', { class: 'blt-meta' }, [
+      document.createTextNode(brData(r.dia)),
+      el('br'),
+      document.createTextNode(nome),
+      el('br'),
+      document.createTextNode(fonteNome(r.canal))
+    ])
+  ]));
+
+  const pernas = el('div', { class: 'blt-pernas' });
+  if (r.pernasDet && r.pernasDet.length) desenhaPernas(pernas, r.pernasDet);
+  else {
+    const n = r.pernas || 0;
+    const b = el('button', { class: 'btn blt-abrir' },
+      'Ver as ' + int(n) + ' seleções deste bilhete');
+    b.addEventListener('click', async () => {
+      b.disabled = true;
+      pernas.innerHTML = '';
+      pernas.appendChild(el('div', { class: 'blt-carregando' }, 'buscando as seleções…'));
+      try {
+        const mapa = await pernasDoUsuario(r.user);
+        const lista = mapa.get(r.id) || [];
+        if (!lista.length) {
+          pernas.innerHTML = '';
+          pernas.appendChild(el('div', { class: 'blt-carregando' },
+            'as seleções deste bilhete não vieram no período filtrado'));
+        } else desenhaPernas(pernas, lista);
+      } catch (e) {
+        pernas.innerHTML = '';
+        pernas.appendChild(el('div', { class: 'blt-carregando' },
+          'não deu para buscar: ' + (e && e.message ? e.message : 'erro na API')));
+      }
+    });
+    pernas.appendChild(b);
+  }
+  c.appendChild(pernas);
+
+  const tot = el('div', { class: 'blt-tot' });
+  const lin = (rot, val, cls) => el('div', { class: 'blt-lin' }, [
+    el('span', { class: 'r' }, rot),
+    el('span', { class: 'v ' + (cls || '') }, val)
+  ]);
+  tot.appendChild(lin('Apostado', din(r.stake)));
+  tot.appendChild(lin(r.pernas > 1 ? 'Odd total' : 'Odd', r.odd != null ? dec(r.odd) : '—'));
+  tot.appendChild(lin('Pago ao apostador', din(r.pago)));
+  tot.appendChild(lin('Resultado da casa', din(-lucro), sinalCls(-lucro)));
+  c.appendChild(tot);
+
+  c.appendChild(el('div', { class: 'blt-sit ' + cs }, rotuloSt(r.st)));
+  blt.appendChild(c);
+  return blt;
+}
+
 function blocoBilhetes(rows) {
   const card = el('div', { class: 'card' });
   card.appendChild(el('div', { class: 'pergunta' }, 'Bilhetes que explicam o resultado'));
   const liq = rows.filter(r => r.liquidado).sort((a, b) => b.pago - a.pago);
   card.appendChild(el('p', { class: 'base' },
-    int(liq.length) + ' apostas liquidadas. Mostrando até 50, das que mais pagaram.'));
+    int(liq.length) + ' apostas liquidadas. Mostrando até 24 bilhetes, dos que mais pagaram.'));
   if (!liq.length) { card.appendChild(semDados('filtros')); return card; }
-  const t = el('table', { class: 'tab' });
-  const th = el('tr');
-  ['Situação', 'Apostado', 'Odd', 'Pago', 'Lucro', 'Fonte'].forEach((r, i) =>
-    th.appendChild(el('th', { class: i ? 'd' : '' }, r)));
-  t.appendChild(el('thead', {}, th));
-  const tb = el('tbody');
-  liq.slice(0, 50).forEach(r => {
-    const lucro = r.pago - r.stake;
-    tb.appendChild(el('tr', {}, [
-      el('td', {}, r.st === 'WON' ? 'Ganhou' : r.st === 'LOST' ? 'Perdeu' : 'Encerrada antes'),
-      el('td', { class: 'd' }, din(r.stake)),
-      el('td', { class: 'd' }, r.odd != null ? dec(r.odd) : '—'),
-      el('td', { class: 'd' }, din(r.pago)),
-      el('td', { class: 'd ' + sinalCls(lucro) }, din(lucro)),
-      el('td', { class: 'd' }, fonteNome(r.canal))
-    ]));
-  });
-  t.appendChild(tb);
-  card.appendChild(el('div', { class: 'rolar' }, t));
+  const g = el('div', { class: 'bilhetes' });
+  liq.slice(0, 24).forEach(r => g.appendChild(desenhaBilhete(r)));
+  card.appendChild(g);
   return card;
 }
 function fechaDet() {
@@ -1113,10 +1235,11 @@ function abreFolha(qual) {
 }
 function fechaFolha() { $('#folha').classList.remove('on'); document.body.style.overflow = ''; }
 
-const TITULOS = { geral: 'Visão geral', mercados: 'Mercados', vivo: 'Ao vivo', banca: 'Banca' };
+const TITULOS = { geral: 'Visão geral', mercados: 'Mercados', comercial: 'Comercial',
+                  vivo: 'Ao vivo', banca: 'Banca' };
 function mostraTela(n) {
   S.tela = n;
-  ['geral', 'mercados', 'vivo', 'banca'].forEach(t =>
+  ['geral', 'mercados', 'comercial', 'vivo', 'banca'].forEach(t =>
     $('#tela' + t.charAt(0).toUpperCase() + t.slice(1)).classList.toggle('on', t === n));
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.tela === n));
   $('#tituloTela').textContent = TITULOS[n];
@@ -1126,6 +1249,7 @@ function mostraTela(n) {
 function pintaTela() {
   if (S.tela === 'geral') pintaGeral();
   else if (S.tela === 'mercados') pintaMercados();
+  else if (S.tela === 'comercial') pintaComercial();
   else if (S.tela === 'vivo') pintaVivo();
   else if (S.tela === 'banca') pintaBanca();
 }
