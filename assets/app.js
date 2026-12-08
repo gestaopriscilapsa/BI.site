@@ -125,10 +125,11 @@ function explainError(e) {
   }
   if (e.status === 429) {
     return {
-      title: 'Limite de chamadas atingido (429)',
+      title: 'Limite de chamadas da API atingido (429)',
       items: [
-        'Aumente o intervalo de atualização em Configuração.',
-        'Consulte /context para ver os limites que a sua Casa aplica.'
+        'A API aceita um número limitado de consultas por minuto e pediu uma pausa.',
+        'Espere um ou dois minutos e carregue de novo: o painel desacelera sozinho a cada recusa.',
+        'Para períodos longos, carregue menos dias por vez.'
       ]
     };
   }

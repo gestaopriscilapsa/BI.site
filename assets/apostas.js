@@ -28,17 +28,21 @@ const AP = {
   base: 'gross',          // gross = valor creditado; net = apos comissao de premio
   ordem: { col: 'pago', dir: -1 },
   ordem2: { col: 'pago', dir: -1 },
-  mercadoFoco: ''
+  mercadoFoco: '',
+  atraso: 200,        // pausa entre paginas, em ms; sobe sozinha se a API reclamar
+  carregando: false
 };
 
 const dorme = ms => new Promise(r => setTimeout(r, ms));
 
-/* Uma pagina, com repeticao em 429 e erro de servidor. */
-async function apPagina(path, params, cursor) {
+/* Uma pagina. A API limita a frequencia de chamadas e responde 429 quando
+   passamos do ponto; a espera cresce a cada tentativa e o ritmo geral do
+   carregamento desacelera de vez, para o resto da sessao. */
+async function apPagina(path, params, cursor, aviso) {
   const p = Object.assign({}, params);
   if (cursor) p.cursor = cursor;
   let ultima = null;
-  for (let t = 0; t < 5; t++) {
+  for (let t = 0; t < 7; t++) {
     try {
       const res = await apiGet(path, p);
       const d = unwrap(res);
@@ -47,10 +51,14 @@ async function apPagina(path, params, cursor) {
       return { linhas: linhas, hasMore: info.hasMore, next: info.nextCursor };
     } catch (e) {
       ultima = e;
-      if (e.status === 429 || e.status >= 500 || e.kind === 'network') {
-        await dorme(700 * (t + 1));
+      if (e.status === 429) {
+        AP.atraso = Math.min(2500, AP.atraso + 300);
+        const espera = Math.min(45000, 2500 * Math.pow(2, t));
+        if (aviso) aviso('a API pediu uma pausa; aguardando ' + Math.round(espera / 1000) + ' s');
+        await dorme(espera);
         continue;
       }
+      if (e.status >= 500 || e.kind === 'network') { await dorme(1500 * (t + 1)); continue; }
       throw e;
     }
   }
@@ -58,15 +66,15 @@ async function apPagina(path, params, cursor) {
 }
 
 /* Percorre todas as paginas entregando cada lote, sem guardar o bruto. */
-async function apPercorre(path, params, aoLote) {
+async function apPercorre(path, params, aoLote, aviso) {
   let cursor = null, pag = 0;
   while (pag < 400) {
-    const r = await apPagina(path, params, cursor);
+    const r = await apPagina(path, params, cursor, aviso);
     aoLote(r.linhas);
     pag++;
     if (!r.hasMore || !r.next) return pag;
     cursor = r.next;
-    await dorme(50);
+    await dorme(AP.atraso);
   }
   throw new Error('a consulta a ' + path + ' excedeu 400 páginas; reduza o período');
 }
@@ -79,6 +87,7 @@ async function apCarregaDia(dia, prog) {
 
   const bil = new Map();        // ticketId -> {u, st, stake, gross, net}
   let lidosT = 0;
+  const aviso = m => { if (prog) prog(dia, m, lidosT, 0); };
   await apPercorre('tickets', { from: dia, to: dia, pageSize: AP.PG }, lote => {
     lote.forEach(t => {
       bil.set(t.id, {
@@ -88,7 +97,7 @@ async function apCarregaDia(dia, prog) {
     });
     lidosT += lote.length;
     if (prog) prog(dia, 'bilhetes', lidosT, 0);
-  });
+  }, aviso);
 
   const cont = new Map();       // ticketId -> nº de selecoes
   const prim = new Map();       // ticketId -> primeira selecao (serve se nº = 1)
@@ -125,7 +134,7 @@ async function apCarregaDia(dia, prog) {
     });
     lidosS += lote.length;
     if (prog) prog(dia, 'seleções', lidosT, lidosS);
-  });
+  }, m => { if (prog) prog(dia, m, lidosT, lidosS); });
 
   /* Dinheiro: so dos bilhetes de uma selecao. */
   const part = new Map();
@@ -438,7 +447,6 @@ async function apCarregar() {
   if (btn) btn.disabled = true;
   const t0 = Date.now();
   try {
-    await apNomesUsuarios();
     const carregados = [];
     for (let i = 0; i < dias.length; i++) {
       const d = dias[i];
@@ -462,8 +470,10 @@ async function apCarregar() {
     apPinta();
   } catch (e) {
     const x = explainError(e);
-    prog().innerHTML = '<div class="errbox"><b>' + esc(x.title) + '</b><ul>' +
+    const html = '<div class="errbox"><b>' + esc(x.title) + '</b><ul>' +
       x.items.map(i => '<li>' + esc(i) + '</li>').join('') + '</ul></div>';
+    prog().innerHTML = html;
+    const corpo = $('#apCorpo'); if (corpo) corpo.innerHTML = html;
   } finally {
     AP.carregando = false;
     const b2 = $('#apBtn'); if (b2) b2.disabled = false;
