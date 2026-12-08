@@ -166,10 +166,17 @@ async function apiGet(path, params) {
   const headers = { 'Accept': 'application/json' };
   if (cfg.token) headers['Authorization'] = 'Bearer ' + cfg.token;
   let r;
+  const ctrl = new AbortController();
+  const corte = setTimeout(() => ctrl.abort(), 45000);
   try {
-    r = await fetch(buildUrl(path, params), { headers, mode: 'cors', cache: 'no-store' });
+    r = await fetch(buildUrl(path, params),
+      { headers, mode: 'cors', cache: 'no-store', signal: ctrl.signal });
   } catch (err) {
-    throw new ApiError(String(err && err.message || err), 'network', 0, null);
+    const abortada = err && err.name === 'AbortError';
+    throw new ApiError(abortada ? 'a API não respondeu em 45 segundos' : String(err && err.message || err),
+      'network', 0, null);
+  } finally {
+    clearTimeout(corte);
   }
   const txt = await r.text();
   let json = null;

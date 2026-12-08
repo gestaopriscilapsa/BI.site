@@ -430,38 +430,44 @@ views.apostas = function (host) {
 };
 
 async function apCarregar() {
-  const btn = $('#apBtn'), prog = $('#apProg');
+  if (AP.carregando) return;            // evita duas cargas ao mesmo tempo
+  AP.carregando = true;
+  const btn = $('#apBtn');
+  const prog = () => $('#apProg') || document.createElement('div');
   const dias = apDias(S.from, S.to);
-  btn.disabled = true;
+  if (btn) btn.disabled = true;
   const t0 = Date.now();
   try {
     await apNomesUsuarios();
     const carregados = [];
     for (let i = 0; i < dias.length; i++) {
       const d = dias[i];
-      prog.innerHTML = '';
-      prog.appendChild(el('span', { class: 'spin' }));
-      prog.appendChild(document.createTextNode(' dia ' + (i + 1) + ' de ' + dias.length + ' (' + d + ')…'));
-      const r = await apCarregaDia(d, (dia, fase, nt, ns) => {
-        prog.innerHTML = '';
-        prog.appendChild(el('span', { class: 'spin' }));
-        prog.appendChild(document.createTextNode(' dia ' + (i + 1) + ' de ' + dias.length + ' (' + dia + ') — ' +
+      const pintaProg = txt => {
+        const z = prog(); z.innerHTML = '';
+        z.appendChild(el('span', { class: 'spin' }));
+        z.appendChild(document.createTextNode(' ' + txt));
+      };
+      pintaProg('dia ' + (i + 1) + ' de ' + dias.length + ' (' + d + ')…');
+      const r = await apCarregaDia(d, (dia, fase, nt, ns) =>
+        pintaProg('dia ' + (i + 1) + ' de ' + dias.length + ' (' + dia + ') — ' +
           fase + ': ' + num(fase === 'bilhetes' ? nt : ns)));
-      });
       carregados.push(r);
     }
     AP.dados = apJunta(carregados);
     const seg = ((Date.now() - t0) / 1000).toFixed(0);
-    prog.innerHTML = '';
-    prog.appendChild(el('span', { style: 'color:var(--pos)' },
+    const z = prog(); z.innerHTML = '';
+    z.appendChild(el('span', { style: 'color:var(--pos)' },
       'Período carregado em ' + seg + ' s: ' + num(AP.dados.bilhetes) + ' bilhetes e ' +
       num(AP.dados.selecoes) + ' seleções.'));
     apPinta();
   } catch (e) {
     const x = explainError(e);
-    prog.innerHTML = '<div class="errbox"><b>' + esc(x.title) + '</b><ul>' +
+    prog().innerHTML = '<div class="errbox"><b>' + esc(x.title) + '</b><ul>' +
       x.items.map(i => '<li>' + esc(i) + '</li>').join('') + '</ul></div>';
-  } finally { btn.disabled = false; }
+  } finally {
+    AP.carregando = false;
+    const b2 = $('#apBtn'); if (b2) b2.disabled = false;
+  }
 }
 
 function apPinta() {
@@ -532,11 +538,20 @@ function apPinta() {
   inMin.addEventListener('change', () => { AP.minApostas = Math.max(1, Number(inMin.value) || 1); apPinta(); });
   g.appendChild(el('div', {}, [el('label', { class: 'lb' }, 'Mínimo de apostas'), inMin]));
 
-  const selUsr = el('select', { class: 'fld' }, el('option', { value: '' }, 'todos os cambistas'));
-  (apUsuarios || []).slice().sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
-    .forEach(u => { const o = el('option', { value: u.id }, u.nome + (u.papel ? ' (' + u.papel + ')' : '')); if (u.id === AP.fUsuario) o.selected = true; selUsr.appendChild(o); });
-  selUsr.addEventListener('change', () => { AP.fUsuario = selUsr.value; apPinta(); });
-  g.appendChild(el('div', {}, [el('label', { class: 'lb' }, 'Cambista'), selUsr]));
+  const atual = AP.fUsuario ? (((apUsuarios || []).find(u => u.id === AP.fUsuario) || {}).nome || '') : '';
+  const inUsr = el('input', { class: 'fld', value: atual, placeholder: 'em branco = todos', list: 'apUsrLista' });
+  const lista = el('datalist', { id: 'apUsrLista' });
+  (apUsuarios || []).slice(0, 1200).forEach(u => lista.appendChild(el('option', { value: u.nome })));
+  inUsr.addEventListener('change', () => {
+    const t = inUsr.value.trim().toLowerCase();
+    if (!t) { AP.fUsuario = ''; apPinta(); return; }
+    const achado = (apUsuarios || []).find(u => u.nome.toLowerCase() === t)
+      || (apUsuarios || []).find(u => u.nome.toLowerCase().indexOf(t) >= 0);
+    AP.fUsuario = achado ? achado.id : '';
+    if (!achado) inUsr.value = '';
+    apPinta();
+  });
+  g.appendChild(el('div', {}, [el('label', { class: 'lb' }, 'Cambista'), inUsr, lista]));
 
   const selBase = el('select', { class: 'fld' });
   [['gross', 'valor creditado (bruto)'], ['net', 'após comissão de prêmio']].forEach(([v, t]) => {
