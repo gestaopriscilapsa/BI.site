@@ -356,7 +356,7 @@ function sinalCls(v) { return v == null ? '' : v > 0 ? 'pos' : v < 0 ? 'neg' : '
 function barras(host, itens, opc) {
   opc = opc || {};
   host.innerHTML = '';
-  if (!itens.length) { host.appendChild(semDados(opc.vazio)); return; }
+  if (!itens.length) { host.appendChild(semDados(opc.vazio, opc.dica)); return; }
   const vals = itens.map(i => i.v).filter(v => v != null);
   const maxAbs = Math.max.apply(null, vals.map(Math.abs).concat([1e-9]));
   const temNeg = opc.sinal && vals.some(v => v < 0);
@@ -385,7 +385,7 @@ function barras(host, itens, opc) {
     host.appendChild(b);
   });
 }
-function semDados(qual) {
+function semDados(qual, dica) {
   const m = {
     filtros: ['Nenhuma aposta para estes filtros', 'Tente limpar algum filtro ou ampliar o período.'],
     api: ['Métrica indisponível na API', 'A API não registra este dado para a sua operação.'],
@@ -393,8 +393,20 @@ function semDados(qual) {
              'Baixe o volume mínimo nos filtros ou amplie o período.'],
     carregando: ['Carregando…', 'Buscando bilhetes e seleções na API.']
   }[qual || 'filtros'];
-  return el('div', { class: 'vazio' }, [el('span', { class: 'ic' }, '○'),
+  const n = el('div', { class: 'vazio' }, [el('span', { class: 'ic' }, '○'),
     el('b', {}, m[0]), m[1]]);
+  /* um beco sem saída não ajuda: diga qual mínimo traria resultado */
+  if (qual === 'volume' && dica && dica.maior > 0) {
+    n.appendChild(el('div', { style: 'margin-top:12px' },
+      el('button', { class: 'btn', style: 'max-width:280px;margin:0 auto',
+        onclick: () => { S.minVol = dica.maior; $('#inpMin').value = String(dica.maior);
+                         guarda(); pintaTudo(); } },
+        'Usar mínimo de ' + dica.maior + (dica.maior === 1 ? ' aposta' : ' apostas'))));
+    n.appendChild(el('div', { style: 'font-size:11.5px;color:var(--tx3);margin-top:8px' },
+      'O maior grupo do período tem ' + dica.maior +
+      (dica.maior === 1 ? ' aposta liquidada.' : ' apostas liquidadas.')));
+  }
+  return n;
 }
 
 function pintaEstado(txt) {
@@ -466,6 +478,7 @@ function pintaGeral() {
   /* se havia grupos e o mínimo zerou a lista, a mensagem precisa dizer isso */
   const motivoVazio = !S.fatos ? 'carregando'
     : gruposTodos.some(x => x.m.n > 0) ? 'volume' : 'filtros';
+  const dicaVol = { maior: gruposTodos.reduce((a, x) => Math.max(a, x.m.n), 0) };
   const porPago = agrupar(R.simples, 'partida')
     .map(g => ({ g: g, m: medir(g.rows) })).sort((a, b) => b.m.pago - a.m.pago)[0];
   const maiorRoi = grupos.slice().sort((a, b) => (b.m.roi == null ? -1e9 : b.m.roi) - (a.m.roi == null ? -1e9 : a.m.roi))[0];
@@ -514,7 +527,7 @@ function pintaGeral() {
   barras($('#barrasRoi'), comVol.slice().sort((a, b) => (b.m.roi || -1e9) - (a.m.roi || -1e9)).slice(0, 12)
     .map(x => ({ chave: x.g.chave, rotulo: x.g.rotulo, v: x.m.roi, texto: pc(x.m.roi),
                  sub: int(x.m.n) + ' apostas · ' + x.g.sub, g: x.g, m: x.m })),
-    { sinal: true, selecionado: selK, vazio: motivoVazio,
+    { sinal: true, selecionado: selK, vazio: motivoVazio, dica: dicaVol,
       aoTocar: i => alternaSelecao(i) });
 
   $('#baseUni').textContent = 'Lucro convertido em unidades de ' + din(vu) +
@@ -522,7 +535,7 @@ function pintaGeral() {
   barras($('#barrasUni'), comVol.slice().sort((a, b) => (b.m.unidades || 0) - (a.m.unidades || 0)).slice(0, 12)
     .map(x => ({ chave: x.g.chave, rotulo: x.g.rotulo, v: x.m.unidades, texto: un(x.m.unidades),
                  sub: int(x.m.n) + ' apostas · ' + dinC(x.m.lucro), g: x.g, m: x.m })),
-    { sinal: true, selecionado: selK, vazio: motivoVazio,
+    { sinal: true, selecionado: selK, vazio: motivoVazio, dica: dicaVol,
       aoTocar: i => alternaSelecao(i) });
 
   $('#baseVit').textContent = 'Vitórias ÷ (vitórias + derrotas). Encerradas antecipadamente ficam de fora ' +
@@ -532,7 +545,7 @@ function pintaGeral() {
                  sub: int(x.m.vitorias) + ' vitórias em ' + int(x.m.decisoes) + ' decisões' +
                       (x.m.encerradas ? ' · ' + int(x.m.encerradas) + ' encerradas antes' : ''),
                  g: x.g, m: x.m })),
-    { selecionado: selK, vazio: motivoVazio, aoTocar: i => alternaSelecao(i) });
+    { selecionado: selK, vazio: motivoVazio, dica: dicaVol, aoTocar: i => alternaSelecao(i) });
 
   const comOdd = comVol.filter(x => x.m.oddMedia != null);
   $('#baseOdd').textContent = 'Odd decimal média do bilhete na entrada. ' +
@@ -540,9 +553,9 @@ function pintaGeral() {
   barras($('#barrasOdd'), comOdd.slice().sort((a, b) => b.m.oddMedia - a.m.oddMedia).slice(0, 12)
     .map(x => ({ chave: x.g.chave, rotulo: x.g.rotulo, v: x.m.oddMedia, texto: dec(x.m.oddMedia),
                  sub: int(x.m.comOdd) + ' apostas com odd', g: x.g, m: x.m })),
-    { selecionado: selK, vazio: motivoVazio, aoTocar: i => alternaSelecao(i) });
+    { selecionado: selK, vazio: motivoVazio, dica: dicaVol, aoTocar: i => alternaSelecao(i) });
 
-  comVol.motivo = motivoVazio;
+  comVol.motivo = motivoVazio; comVol.dica = dicaVol;
   pintaResumo(comVol, vu, geral);
 }
 function alternaSelecao(i) {
@@ -573,7 +586,7 @@ function pintaResumo(itens, vu, geral) {
   t.innerHTML = '';
   if (!itens.length) {
     t.appendChild(el('tbody', {}, el('tr', {}, el('td', {},
-      semDados(!S.fatos ? 'carregando' : (itens.motivo || 'volume'))))));
+      semDados(!S.fatos ? 'carregando' : (itens.motivo || 'volume'), itens.dica)))));
     return;
   }
   const st = S.ordemTab;
@@ -642,6 +655,8 @@ function pintaMercados() {
   let itens = todosGrupos.filter(x => x.m.n >= S.minVol);
   const motivo = !S.fatos ? 'carregando'
     : todosGrupos.some(x => x.m.n > 0) || R.multiplos.length ? 'volume' : 'filtros';
+  const dicaM = { maior: Math.max(todosGrupos.reduce((a, x) => Math.max(a, x.m.n), 0),
+                                  R.multiplos.filter(r => r.liquidado).length) };
 
   /* múltiplos entram como categoria própria, nunca rateados */
   if (!S.fLiga && !S.fMercado && !S.fSelecao && R.multiplos.length) {
@@ -658,7 +673,7 @@ function pintaMercados() {
       g: x.g, m: x.m }))
     .filter(i => i.v != null)
     .sort((a, b) => b.v - a.v).slice(0, 30);
-  barras($('#barrasMerc'), lista, { sinal: cr.s, vazio: motivo,
+  barras($('#barrasMerc'), lista, { sinal: cr.s, vazio: motivo, dica: dicaM,
     aoTocar: i => abreGrupo(i.g, i.m, vu) });
 }
 function numPartidas(rows) {
