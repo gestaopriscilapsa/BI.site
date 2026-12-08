@@ -21,8 +21,9 @@ const AP = {
   cache: new Map(),
   dados: null,
   aba: 'partidas',
-  minApostas: 1,
+  minApostas: 10,
   fLiga: '',
+  fEsporte: 'soccer',
   fMercado: '',
   fUsuario: '',
   base: 'gross',          // gross = valor creditado; net = apos comissao de premio
@@ -124,6 +125,8 @@ async function apCarregaDia(dia, prog) {
           linha: s.point || '',
           mercadoId: s.market || '?',
           ligaId: s.leagueName || '?',
+          esporte: s.sportLabel || s.sportKey || '?',
+          esporteId: s.sportKey || '?',
           nSel: 0, nSelGanhas: 0,
           n: 0, nPagou: 0, nLucro: 0, stake: 0, pago: 0, usuarios: new Set()
         };
@@ -160,6 +163,7 @@ async function apCarregaDia(dia, prog) {
       if (!p) {
         p = { id: mid, data: s.commenceTime || s.ticketCreatedAt || dia,
               liga: s.leagueLabel || s.leagueName || '?', ligaId: s.leagueName || '?',
+              esporte: s.sportLabel || s.sportKey || '?', esporteId: s.sportKey || '?',
               casa: s.homeTeamLabel || s.homeTeam || '?', fora: s.awayTeamLabel || s.awayTeam || '?',
               n: 0, nPagou: 0, nLucro: 0, stake: 0, pago: 0, pagoNet: 0, usuarios: new Set() };
         part.set(mid, p);
@@ -251,6 +255,7 @@ function apMetricas(o) {
 
 /* ------------------------------------------------------------------ UI */
 const pct = v => v == null ? '—' : v.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%';
+const apostasTxt = n => num(n) + (n === 1 ? ' aposta' : ' apostas');
 const sinal = v => v == null ? '' : (v > 0 ? 'pos' : v < 0 ? 'neg' : '');
 
 function apTabela(host, linhas, colunas, chaveOrdem, aoOrdenar, nomeCsv) {
@@ -331,6 +336,7 @@ function apTabela(host, linhas, colunas, chaveOrdem, aoOrdenar, nomeCsv) {
 function apLinhasPartidas(d) {
   const out = [];
   d.partidas.forEach(p => {
+    if (AP.fEsporte && p.esporteId !== AP.fEsporte) return;
     if (AP.fLiga && p.ligaId !== AP.fLiga) return;
     if (AP.fUsuario && !p.usuarios.has(AP.fUsuario)) return;
     if (p.n < AP.minApostas) return;
@@ -347,6 +353,7 @@ function apLinhasPartidas(d) {
 function apLinhasCombos(d) {
   const out = [];
   d.combos.forEach(c => {
+    if (AP.fEsporte && c.esporteId !== AP.fEsporte) return;
     if (AP.fLiga && c.ligaId !== AP.fLiga) return;
     if (AP.fMercado && c.mercadoId !== AP.fMercado) return;
     if (AP.fUsuario && c.n > 0 && !c.usuarios.has(AP.fUsuario)) return;
@@ -510,27 +517,41 @@ function apPinta() {
     el('div', { class: 'k' }, 'Partida que mais distribuiu'),
     el('div', { class: 'v' }, topPago ? money(topPago.pago) : '—'),
     el('div', { class: 'm' }, topPago ? topPago.mandante + ' x ' + topPago.visitante + ' · ' +
-      num(topPago.apostas) + ' apostas · ' + topPago.data : 'sem dados no período')
+      apostasTxt(topPago.apostas) + ' · ' + topPago.data : 'sem dados no período')
   ]));
   dest.appendChild(el('div', { class: 'kpi' }, [
     el('div', { class: 'k' }, 'Maior frequência de lucro'),
     el('div', { class: 'v' }, topFreq ? pct(topFreq.freqLucro) : '—'),
     el('div', { class: 'm' }, topFreq ? topFreq.campeonato + ' · ' + topFreq.mercado +
-      (topFreq.selecao ? ' · ' + topFreq.selecao : '') + ' · ' + num(topFreq.apostas) + ' apostas' : '—')
+      (topFreq.selecao ? ' · ' + topFreq.selecao : '') + ' · ' + apostasTxt(topFreq.apostas) : '—')
   ]));
   dest.appendChild(el('div', { class: 'kpi' }, [
     el('div', { class: 'k' }, 'Maior ROI histórico'),
     el('div', { class: 'v ' + (topRoi && topRoi.roi != null ? sinal(topRoi.roi) : '') }, topRoi ? pct(topRoi.roi) : '—'),
     el('div', { class: 'm' }, topRoi ? topRoi.campeonato + ' · ' + topRoi.mercado +
-      (topRoi.selecao ? ' · ' + topRoi.selecao : '') + ' · ' + num(topRoi.apostas) + ' apostas' : '—')
+      (topRoi.selecao ? ' · ' + topRoi.selecao : '') + ' · ' + apostasTxt(topRoi.apostas) : '—')
   ]));
   host.appendChild(dest);
+  host.appendChild(el('p', { style: 'font-size:12.5px;color:var(--tx-3);margin:-6px 0 16px' },
+    'Os destaques respeitam o mínimo de ' + apostasTxt(AP.minApostas) + ' por grupo, para que um ROI alto ' +
+    'não venha de uma aposta isolada. Baixe o mínimo se quiser ver os grupos pequenos.'));
 
   /* filtros */
   const ligas = new Map(), mercados = new Map();
-  d.combos.forEach(c => { ligas.set(c.ligaId, c.liga); mercados.set(c.mercadoId, c.mercado); });
+  d.combos.forEach(c => {
+    if (AP.fEsporte && c.esporteId !== AP.fEsporte) return;
+    ligas.set(c.ligaId, c.liga); mercados.set(c.mercadoId, c.mercado);
+  });
   const filtros = el('div', { class: 'card', style: 'margin-bottom:16px' });
   const g = el('div', { class: 'filters' });
+
+  const esportes = new Map();
+  d.combos.forEach(c => { if (c.esporteId) esportes.set(c.esporteId, c.esporte); });
+  const selEsp = el('select', { class: 'fld' }, el('option', { value: '' }, 'todos os esportes'));
+  Array.from(esportes.entries()).sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'))
+    .forEach(([id, nome]) => { const o = el('option', { value: id }, nome); if (id === AP.fEsporte) o.selected = true; selEsp.appendChild(o); });
+  selEsp.addEventListener('change', () => { AP.fEsporte = selEsp.value; AP.fLiga = ''; apPinta(); });
+  g.appendChild(el('div', {}, [el('label', { class: 'lb' }, 'Esporte'), selEsp]));
 
   const selLiga = el('select', { class: 'fld' }, el('option', { value: '' }, 'todos os campeonatos'));
   Array.from(ligas.entries()).sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'))
