@@ -89,7 +89,11 @@
   </section>
 
   <!-- ===================== AO VIVO ===================== -->
-  <section class="tela" id="telaVivo">
+  <section class="tela" id="telaComercial">
+  <div id="comercialCorpo"></div>
+</section>
+
+<section class="tela" id="telaVivo">
     <input class="campo" id="buscaTime" type="search" placeholder="Buscar time…" style="margin-bottom:11px">
     <div class="seg">
       <button id="ordMov" class="on">Maior movimento</button>
@@ -151,10 +155,12 @@
 <nav id="nav">
   <button data-tela="geral" class="on"><span class="ic" aria-hidden="true">▦</span>Visão geral</button>
   <button data-tela="mercados"><span class="ic" aria-hidden="true">◫</span>Mercados</button>
+  <button data-tela="comercial"><span class="ic" aria-hidden="true">◧</span>Comercial</button>
   <button data-tela="vivo"><span class="ic" aria-hidden="true">◉</span>Ao vivo</button>
   <button data-tela="banca"><span class="ic" aria-hidden="true">▧</span>Banca</button>
 </nav>
 
+<script src="assets/comercial.js" defer></script>
 <script src="assets/bi.js"></script>
 </body>
 </html>
