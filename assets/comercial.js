@@ -1,7 +1,7 @@
 /* ============================================================================
    01Bets BI — Fase 1: comercial e rentabilidade
    Série de seis semanas, variação, produtividade, concentração e as métricas
-   de rentabilidade (absorção, margem de equilíbrio, payout, ponte).
+   de rede. A rentabilidade mora no painel Rentabilidade, que usa esta mesma série.
 
    Fonte: financial-summary (basis current_caixa), uma chamada por semana, e
    user-balances para os rankings. A API limita 31 dias por consulta, então a
@@ -223,60 +223,6 @@ function pintaComercial() {
         sub: din(p.ticket) + ' → ' + din(u.ticket) },
       { chave: 'v', rotulo: 'Variação total', v: u.volume - p.volume, texto: din(u.volume - p.volume),
         sub: din(p.volume) + ' → ' + din(u.volume) }
-    ], { sinal: true });
-    c.appendChild(g);
-    host.appendChild(c);
-  }
-
-  /* --------------------------------- REN-01 a REN-05, REN-10 na semana */
-  const r = el('div', { class: 'card' });
-  r.appendChild(el('div', { class: 'pergunta' }, 'Quanto do GGR as comissões consumiram?'));
-  r.appendChild(el('p', { class: 'base' },
-    'GGR = volume − prêmios. Absorção = comissões ÷ GGR, calculada só quando o GGR é positivo. ' +
-    'Margem de equilíbrio observada = comissões ÷ volume: é o hold bruto que a semana precisaria ' +
-    'ter para cobrir as comissões já apuradas. Não é equilíbrio contábil.'));
-  const grade = el('div', { class: 'ren' });
-  s.forEach(x => {
-    const desvio = (x.hold != null && x.equilibrio != null) ? x.hold - x.equilibrio : null;
-    const bloco = el('div', { class: 'ren-s' });
-    bloco.appendChild(el('div', { class: 'ren-c' }, [
-      el('b', {}, 'semana de ' + x.rotulo),
-      el('span', { class: sinalCls(x.liquido) }, din(x.liquido))
-    ]));
-    const g = el('div', { class: 'ren-g' });
-    const cel = (r, v, cl) => g.appendChild(el('div', {}, [
-      el('i', {}, r), el('u', { class: cl || '' }, v)
-    ]));
-    cel('Hold', pct(x.hold));
-    cel('Payout', pct(x.payout));
-    cel('Absorção', x.absorcao == null ? 'n/a' : pct(x.absorcao, 0));
-    cel('Equilíbrio', pct(x.equilibrio));
-    cel('Desvio', desvio == null ? '—' : pct(desvio), sinalCls(desvio));
-    bloco.appendChild(g);
-    grade.appendChild(bloco);
-  });
-  r.appendChild(grade);
-
-  const neg = s.filter(x => x.ate < iso(new Date()) && x.liquido < 0).length;
-  const compl = s.filter(x => x.ate < iso(new Date())).length;
-  r.appendChild(el('p', { class: 'base', style: 'margin-top:12px' },
-    compl ? neg + ' de ' + compl + ' semanas completas fecharam com resultado negativo após comissões.'
-          : 'Ainda não há semana completa no período lido.'));
-  host.appendChild(r);
-
-  /* ------------------------------------------------------- REN-12 ponte */
-  if (p) {
-    const c = el('div', { class: 'card' });
-    c.appendChild(el('div', { class: 'pergunta' }, 'O que mudou entre as duas últimas semanas?'));
-    c.appendChild(el('p', { class: 'base' },
-      'Ponte de resultado: Δresultado = Δvolume − Δprêmios − Δcomissões. ' +
-      'Cada barra é uma parcela da diferença, não uma explicação de causa.'));
-    const g = el('div', { class: 'barras' });
-    barras(g, [
-      { chave: 'v', rotulo: 'Volume', v: u.volume - p.volume, texto: din(u.volume - p.volume) },
-      { chave: 'p', rotulo: 'Prêmios', v: -(u.premios - p.premios), texto: din(-(u.premios - p.premios)) },
-      { chave: 'c', rotulo: 'Comissões', v: -(u.comissoes - p.comissoes), texto: din(-(u.comissoes - p.comissoes)) },
-      { chave: 'r', rotulo: 'Resultado', v: u.liquido - p.liquido, texto: din(u.liquido - p.liquido) }
     ], { sinal: true });
     c.appendChild(g);
     host.appendChild(c);

@@ -71,12 +71,13 @@ const brData = s => s ? s.split('-').reverse().join('/') : '—';
 const N = v => (v == null || v === '') ? 0 : Number(v);
 const dorme = ms => new Promise(r => setTimeout(r, ms));
 const FONTES = { WEB: 'Site', MOBILE: 'Celular' };
-const MODOS = { PREMATCH: 'Pré-jogo', LIVE: 'Ao vivo', MIXED: 'Misto' };
+const MODOS = { PREMATCH: 'Pré-jogo', PRE_MATCH: 'Pré-jogo', 'PRE-MATCH': 'Pré-jogo',
+                LIVE: 'Ao vivo', MIXED: 'Misto', MIX: 'Misto' };
 const fonteNome = c => FONTES[c] || c || '—';
 
 /* --------------------------------------------------------------- estado */
 const S = {
-  tela: 'geral',
+  tela: 'executiva',
   de: hoje(), ate: hoje(), rotPeriodo: 'Hoje',
   fLiga: '', fMercado: '', fSelecao: '', fTipo: '', fFonte: '', fModo: '', fBanca: '',
   minVol: 10, valorUnidade: 0, unidadeAuto: true,
@@ -227,10 +228,18 @@ async function carregarFatos(aviso) {
   }, aviso);
 
   /* tabelas de fatos */
-  const simples = [], multiplos = [];
+  const simples = [], multiplos = [], cancelados = [];
   let anulados = 0, abertos = 0, apostadoAberto = 0;
   bil.forEach((b, id) => {
-    if (ANULADOS.indexOf(b.st) >= 0) { anulados++; return; }
+    if (ANULADOS.indexOf(b.st) >= 0) {
+      anulados++;
+      /* OPE-05 precisa do cancelado identificado, não só contado */
+      cancelados.push({ id: id, user: b.user, st: b.st, stake: b.stake,
+                        dia: b.criado ? b.criado.slice(0, 10) : S.de,
+                        matchId: (prim.get(id) || {}).matchId || null,
+                        criado: b.criado, mudado: b.mudado });
+      return;
+    }
     const q = cont.get(id) || 0;
     const sel = prim.get(id);
     const liquidado = LIQ.indexOf(b.st) >= 0;
@@ -268,6 +277,7 @@ async function carregarFatos(aviso) {
   } catch (e) { lancamentos = null; }
 
   return { simples: simples, multiplos: multiplos, partidas: partidas,
+           cancelados: cancelados,
            lancamentos: lancamentos, anulados: anulados, abertos: abertos,
            apostadoAberto: apostadoAberto, totalBilhetes: bil.size, selecoes: lidas };
 }
@@ -402,7 +412,7 @@ function semDados(qual, dica) {
   if (qual === 'volume' && dica && dica.maior > 0) {
     n.appendChild(el('div', { style: 'margin-top:12px' },
       el('button', { class: 'btn', style: 'max-width:280px;margin:0 auto',
-        onclick: () => { S.minVol = dica.maior; $('#inpMin').value = String(dica.maior);
+        onclick: () => { S.minVol = dica.maior; const n = $('#inpMin'); if (n) n.value = String(dica.maior);
                          guarda(); pintaTudo(); } },
         'Usar mínimo de ' + dica.maior + (dica.maior === 1 ? ' aposta' : ' apostas'))));
     n.appendChild(el('div', { style: 'font-size:11.5px;color:var(--tx3);margin-top:8px' },
@@ -1235,11 +1245,13 @@ function abreFolha(qual) {
 }
 function fechaFolha() { $('#folha').classList.remove('on'); document.body.style.overflow = ''; }
 
-const TITULOS = { geral: 'Visão geral', mercados: 'Mercados', comercial: 'Comercial',
-                  vivo: 'Ao vivo', banca: 'Banca' };
+const TITULOS = { executiva: 'Visão executiva', comercial: 'Comercial e rede',
+                  rentabilidade: 'Rentabilidade', esportivo: 'Esportivo e produtos',
+                  operacao: 'Operação' };
+const TELAS = ['executiva', 'comercial', 'rentabilidade', 'esportivo', 'operacao'];
 function mostraTela(n) {
   S.tela = n;
-  ['geral', 'mercados', 'comercial', 'vivo', 'banca'].forEach(t =>
+  TELAS.forEach(t =>
     $('#tela' + t.charAt(0).toUpperCase() + t.slice(1)).classList.toggle('on', t === n));
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.tela === n));
   $('#tituloTela').textContent = TITULOS[n];
@@ -1247,11 +1259,11 @@ function mostraTela(n) {
   pintaTela();
 }
 function pintaTela() {
-  if (S.tela === 'geral') pintaGeral();
-  else if (S.tela === 'mercados') pintaMercados();
+  if (S.tela === 'executiva') pintaExecutiva();
   else if (S.tela === 'comercial') pintaComercial();
-  else if (S.tela === 'vivo') pintaVivo();
-  else if (S.tela === 'banca') pintaBanca();
+  else if (S.tela === 'rentabilidade') pintaRentabilidade();
+  else if (S.tela === 'esportivo') pintaEsportivo();
+  else if (S.tela === 'operacao') pintaOperacao();
 }
 function pintaTudo() {
   $('#rotPeriodo').textContent = S.rotPeriodo;
@@ -1287,6 +1299,7 @@ async function carregar() {
   const aviso = t => { $('#rotEstado').textContent = t; };
   try {
     await carregarLeve();
+    usuarios().catch(() => {});   /* nomes dos operadores, sem bloquear a leitura */
     S.fatos = await carregarFatos(aviso);
     S.ultimoSucesso = Date.now(); S.ultimoErro = null;
     pintaTudo();
@@ -1305,36 +1318,22 @@ function ligar() {
   $('#folhaLimpar').addEventListener('click', () => { if (S.limpa) S.limpa(); fechaFolha(); });
   $('#folha').addEventListener('click', e => { if (e.target.id === 'folha') fechaFolha(); });
   $('#btnVoltar').addEventListener('click', fechaDet);
-  $('#selAgrup').addEventListener('change', e => { S.agrup = e.target.value; guarda(); pintaMercados(); });
-  $('#selMetrica').addEventListener('change', e => { S.metrica = e.target.value; guarda(); pintaMercados(); });
-  $('#inpMin').addEventListener('change', e => {
+  /* controles que viviam nas telas antigas: ligados só se existirem */
+  const liga = (sel, ev, fn) => { const n = $(sel); if (n) n.addEventListener(ev, fn); };
+  liga('#selAgrup', 'change', e => { S.agrup = e.target.value; guarda(); pintaTela(); });
+  liga('#selMetrica', 'change', e => { S.metrica = e.target.value; guarda(); pintaTela(); });
+  liga('#inpMin', 'change', e => {
     S.minVol = Math.max(1, Number(e.target.value) || 1); guarda(); pintaTela(); pintaChips(); });
-  $('#ordMov').addEventListener('click', () => {
-    S.ordemVivo = 'mov'; $('#ordMov').classList.add('on'); $('#ordHora').classList.remove('on'); pintaVivo(); });
-  $('#ordHora').addEventListener('click', () => {
-    S.ordemVivo = 'hora'; $('#ordHora').classList.add('on'); $('#ordMov').classList.remove('on'); pintaVivo(); });
-  document.querySelectorAll('#telaBanca .seg button').forEach(b =>
-    b.addEventListener('click', () => {
-      S.granBanca = b.dataset.gran;
-      document.querySelectorAll('#telaBanca .seg button').forEach(x => x.classList.toggle('on', x === b));
-      guarda(); pintaBanca();
-    }));
-  let tb = null;
-  $('#buscaTime').addEventListener('input', e => {
-    clearTimeout(tb); const v = e.target.value;
-    tb = setTimeout(() => { S.busca = v.trim(); pintaVivo(); }, 220);
-  });
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
     if ($('#folha').classList.contains('on')) fechaFolha();
     else if ($('#det').classList.contains('on')) fechaDet();
   });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) carregarLeve(); });
-  $('#inpMin').value = String(S.minVol);
-  $('#selAgrup').value = S.agrup;
-  $('#selMetrica').value = S.metrica;
-  document.querySelectorAll('#telaBanca .seg button').forEach(x =>
-    x.classList.toggle('on', x.dataset.gran === S.granBanca));
+  const val = (sel, v) => { const n = $(sel); if (n) n.value = v; };
+  val('#inpMin', String(S.minVol));
+  val('#selAgrup', S.agrup);
+  val('#selMetrica', S.metrica);
 }
 
 ligar();
