@@ -82,6 +82,14 @@ function pintaExecutiva() {
     if (!res) { alvo.appendChild(el('p', { class: 'base' }, 'Resumo do Caixa indisponível agora.')); return; }
     alvo.appendChild(cartao('comissoes', din(res.comissoes),
       'cambista, gerente, gerente de área e participações'));
+    if (S.ctx && S.ctx.faltaNaoEhZero && res.semCobertura && res.semCobertura.length) {
+      cr.appendChild(el('div', { class: 'semfonte' }, [
+        el('b', {}, 'Rubrica sem valor'),
+        document.createTextNode('A API avisa que ausência de cobertura não é zero. ' +
+          'Vieram zeradas: ' + res.semCobertura.join(', ') + '. Pode ser ausência de registro ' +
+          'no período, não necessariamente comissão igual a zero.')
+      ]));
+    }
     alvo.appendChild(cartao('resultado', din(res.liquido),
       'margem ' + pcg(res.volume > 0 ? res.liquido / res.volume : null), sinalCls(res.liquido)));
   });
@@ -102,7 +110,10 @@ function pintaExecutiva() {
   const q = cartaoCard('Sobre o que estes números falam');
   q.appendChild(el('div', { class: 'ren-g' }, [
     el('div', {}, [el('i', {}, 'Período'), el('u', {}, S.rotPeriodo)]),
-    el('div', {}, [el('i', {}, 'Fuso de exibição'), el('u', {}, 'America/Fortaleza')]),
+    el('div', {}, [el('i', {}, 'Fuso da operação'),
+      el('u', {}, (S.ctx && S.ctx.fuso) || 'não informado')]),
+    el('div', {}, [el('i', {}, 'Extraído em'), el('u', {},
+      S.ctx && S.ctx.extraidoEm ? new Date(S.ctx.extraidoEm).toLocaleString('pt-BR') : '—')]),
     el('div', {}, [el('i', {}, 'Bilhetes emitidos'), el('u', {}, int(emitidos))]),
     el('div', {}, [el('i', {}, 'Anulados e cancelados'), el('u', {}, int((F.cancelados || []).length))]),
     el('div', {}, [el('i', {}, 'Seleções lidas'), el('u', {}, int(F.selecoes))]),
@@ -497,10 +508,10 @@ function pintaOperacao() {
   /* OPE-01: só bilhetes de uma seleção têm início de evento conhecido */
   const atrasos = [];
   R.simples.forEach(r => {
-    if (!r.liquidado || !r.diaLiq) return;
+    if (!r.liquidado || r.liqEm == null) return;
     const p = F.partidas.get(r.matchId);
     if (!p || !p.inicio) return;
-    const d = Date.parse(r.diaLiq + 'T23:59:59') - Date.parse(p.inicio);
+    const d = r.liqEm - Date.parse(p.inicio);
     if (!isNaN(d) && d > 0) atrasos.push(d);
   });
   const c1 = cartaoCard('Quanto tempo leva para liquidar?', 'OPE-01');
@@ -508,9 +519,9 @@ function pintaOperacao() {
     cartao('OPE-01', horas(mediana(atrasos)), 'mediana, ' + int(atrasos.length) + ' bilhetes'),
     cartao('OPE-01', horas(percentil(atrasos, 0.9)), 'percentil 90')
   ]));
-  c1.appendChild(declara('Medido do início do evento até a última mudança do bilhete, e só em ' +
-    'bilhete de uma seleção, porque é o único em que o evento é identificável. ' +
-    'A API não registra o instante exato da apuração.'));
+  c1.appendChild(declara('Medido do início do evento até o campo settledAt da seleção, que é o ' +
+    'instante em que a API registra a apuração. Só em bilhete de uma seleção, porque é o ' +
+    'único em que o evento é identificável sem ambiguidade.'));
   host.appendChild(c1);
 
   /* OPE-02 */

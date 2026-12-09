@@ -213,7 +213,7 @@ async function carregarFatos(aviso) {
     if (aviso) aviso('bilhetes: ' + int(bil.size));
   }, aviso);
 
-  const cont = new Map(), prim = new Map(), esportes = new Map();
+  const cont = new Map(), prim = new Map(), esportes = new Map(), liqEm = new Map();
   const partidas = new Map();
   let lidas = 0;
   await percorre('ticket-selections', { from: S.de, to: S.ate, pageSize: PG }, lote => {
@@ -221,7 +221,12 @@ async function carregarFatos(aviso) {
       lidas++;
       cont.set(s.ticketId, (cont.get(s.ticketId) || 0) + 1);
       if (!prim.has(s.ticketId)) prim.set(s.ticketId, s);
-      const esp = s.sport || s.sportName || s.sportKey || null;
+      if (s.settledAt) {
+        const t = Date.parse(s.settledAt);
+        if (!isNaN(t) && (!liqEm.has(s.ticketId) || t > liqEm.get(s.ticketId)))
+          liqEm.set(s.ticketId, t);
+      }
+      const esp = s.sportKey || s.sport || s.sportName || s.sportLabel || null;
       if (esp) {
         if (!esportes.has(s.ticketId)) esportes.set(s.ticketId, new Set());
         esportes.get(s.ticketId).add(esp);
@@ -273,7 +278,8 @@ async function carregarFatos(aviso) {
       horaPag: b.mudado ? new Date(b.mudado).getHours() : null,
       st: b.st, liquidado: liquidado, stake: b.stake, pago: b.pago, odd: b.odd,
       canal: b.canal, metodo: b.metodo, modo: b.modo, user: b.user, pernas: q,
-      cod: b.cod, esporte: nomeEsporte(esportes.get(id))
+      cod: b.cod, esporte: nomeEsporte(esportes.get(id)),
+      liqEm: liqEm.has(id) ? liqEm.get(id) : null
     };
     if (q === 1 && sel) {
       simples.push(Object.assign(base, {
@@ -773,6 +779,15 @@ function abreBilhetes(g, m) {
   c.appendChild(blocoBilhetes(g.rows));
   $('#det').scrollTop = 0;
 }
+/* a API chama a cotação da seleção de lockedPrice; builderGroupOdds aparece
+   em apostas criadas pelo apostador */
+function cotacao(sel) {
+  for (const c of ['lockedPrice', 'builderGroupOdds', 'odds', 'price']) {
+    const v = sel[c];
+    if (v != null && v !== '' && !isNaN(Number(v))) return Number(v);
+  }
+  return null;
+}
 function perna(sel) {
   return {
     liga: sel.leagueLabel || sel.leagueName || '',
@@ -780,7 +795,7 @@ function perna(sel) {
     mercado: sel.marketLabel || sel.market || '',
     selecao: sel.selectionLabel || sel.outcome || '',
     linha: sel.point != null && sel.point !== '' ? String(sel.point) : '',
-    odd: sel.odds != null && sel.odds !== '' ? Number(sel.odds) : null,
+    odd: cotacao(sel),
     st: sel.status || null,
     hora: sel.commenceTime || null
   };
@@ -1316,6 +1331,28 @@ async function carregarLeve() {
   } catch (e) { S.ultimoErro = e; }
   pintaEstado();
 }
+/* o contexto diz o fuso da operação, o início da semana do Caixa, o teto de
+   dias por consulta e o instante da extração. Nada disso é suposto aqui. */
+async function contexto() {
+  if (S.ctx) return S.ctx;
+  try {
+    const j = await pedir('context');
+    const d = desem(j) || {};
+    S.ctx = {
+      fuso: d.timezone || null,
+      inicioSemana: d.caixaWeekStartsOn != null ? d.caixaWeekStartsOn : null,
+      tetoDias: d.maxDateRangeDays || 31,
+      moeda: d.currency || 'BRL',
+      operador: d.operator || null,
+      coberturaGerente: (d.managerCommissionCoverage || {}).firstEligibleWeekStart || null,
+      coberturaGerenteArea: (d.areaManagerCommissionCoverage || {}).firstEligibleWeekStart || null,
+      extraidoEm: (j && j.metadata && j.metadata.retrievedAt) || null,
+      faltaNaoEhZero: !!(j && j.metadata && j.metadata.missingCoverageIsZero === false)
+    };
+    if (S.ctx.moeda) MOEDA = S.ctx.moeda;
+  } catch (e) { S.ctx = null; }
+  return S.ctx;
+}
 async function usuarios() {
   if (S.usuarios) return;
   try {
@@ -1332,6 +1369,7 @@ async function carregar() {
   const aviso = t => { $('#rotEstado').textContent = t; };
   try {
     await carregarLeve();
+    await contexto();             /* fuso, início de semana e teto de dias, da própria API */
     usuarios().catch(() => {});   /* nomes dos operadores, sem bloquear a leitura */
     S.fatos = await carregarFatos(aviso);
     S.ultimoSucesso = Date.now(); S.ultimoErro = null;

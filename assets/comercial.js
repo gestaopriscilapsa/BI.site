@@ -16,14 +16,17 @@ const CACHE_SEM = 'bi01.semanas.v1';
 const C = { series: null, saldos: null, carregando: false, erro: null, aviso: '' };
 
 /* -------------------------------------------------------------- semanas */
-function segundaDe(d) {
+/* o início da semana é o que o Caixa da 01BETS declara em caixaWeekStartsOn
+   (1 = segunda). Nada é suposto aqui. */
+function inicioDaSemana(d) {
+  const ini = (S.ctx && S.ctx.inicioSemana != null) ? S.ctx.inicioSemana : 1;
   const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-  x.setDate(x.getDate() - ((x.getDay() + 6) % 7));
+  x.setDate(x.getDate() - ((x.getDay() - ini + 7) % 7));
   return x;
 }
 function janelas(n) {
   const out = [];
-  let ini = segundaDe(new Date());
+  let ini = inicioDaSemana(new Date());
   for (let i = 0; i < n; i++) {
     const fim = new Date(ini); fim.setDate(fim.getDate() + 6);
     out.unshift({ de: iso(ini), ate: iso(fim), rotulo: brData(iso(ini)).slice(0, 5) });
@@ -44,15 +47,27 @@ function gravaCache(c) {
 /* ------------------------------------------------------------ indicadores
    Nomes conforme o resumo do Caixa da própria API. Nada é inventado: quando
    um campo não vem, o indicador aparece como indisponível.                  */
+/* a API declara missingCoverageIsZero: false — ausência não é zero. Por isso
+   campo ausente vira null, e rubrica zerada é registrada para ser avisada. */
 function medidaSemana(r) {
-  const n = v => (v == null || v === '' || isNaN(Number(v))) ? 0 : Number(v);
+  const num = v => (v == null || v === '' || isNaN(Number(v))) ? null : Number(v);
+  const n = v => { const x = num(v); return x == null ? 0 : x; };
+  const RUBRICAS = [['cashierCommissions', 'cambista'], ['managerCommissions', 'gerente'],
+                    ['areaManagerCommissions', 'gerente de área'],
+                    ['cambistaProfitShares', 'participação do cambista']];
+  const ausentes = [], zeradas = [];
+  RUBRICAS.forEach(([c, rot]) => {
+    const v = num(r[c]);
+    if (v == null) ausentes.push(rot);
+    else if (v === 0) zeradas.push(rot);
+  });
   const volume = n(r.entries);
   const premios = n(r.grossPrizeOutflow);
-  const com = n(r.cashierCommissions) + n(r.managerCommissions) +
-              n(r.areaManagerCommissions) + n(r.cambistaProfitShares);
+  const com = RUBRICAS.reduce((t, [c]) => t + n(r[c]), 0);
   const bilhetes = n(r.ticketCount);
   const ggr = volume - premios;
   return {
+    semCobertura: ausentes.concat(zeradas), rubricasAusentes: ausentes,
     volume: volume, premios: premios, comissoes: com, bilhetes: bilhetes,
     aberto: n(r.openEntries), ggr: ggr,
     liquido: r.net != null && r.net !== '' ? Number(r.net) : ggr - com,
@@ -144,6 +159,10 @@ function pintaComercial() {
   if (!host) return;
   host.innerHTML = '';
   host.appendChild(cabecalhoPainel('comercial'));
+  if (S.ctx) host.appendChild(el('p', { class: 'base-decl', style: 'margin:-6px 0 12px' },
+    'Semana do Caixa começando em ' +
+    ['domingo','segunda','terça','quarta','quinta','sexta','sábado'][S.ctx.inicioSemana || 1] +
+    ', conforme a própria API declara. Fuso da operação: ' + (S.ctx.fuso || 'não informado') + '.'));
 
   if (!C.series && !C.erro) {
     host.appendChild(el('div', { class: 'card' }, [
