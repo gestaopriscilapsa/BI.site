@@ -75,7 +75,10 @@ function pintaExecutiva() {
   const alvo = el('div', { class: 'dest' });
   cr.appendChild(alvo);
   cr.appendChild(declara('O Caixa é a fonte das comissões; os bilhetes são a fonte do GGR. ' +
-    'São bases distintas, por isso aparecem separadas.'));
+    'São bases distintas por construção: o Caixa fecha pela política CAIXA_USERS_OPEN_INCLUSIVE, ' +
+    'isto é, pelo caixa aberto de cada operador, enquanto os bilhetes são contados pela data de ' +
+    'emissão. Em períodos curtos os dois números divergem legitimamente; em semanas fechadas ' +
+    'eles convergem. Não some um com o outro.'));
   host.appendChild(cr);
   resumoPeriodo().then(res => {
     alvo.innerHTML = '';
@@ -118,7 +121,9 @@ function pintaExecutiva() {
     el('div', {}, [el('i', {}, 'Anulados e cancelados'), el('u', {}, int((F.cancelados || []).length))]),
     el('div', {}, [el('i', {}, 'Seleções lidas'), el('u', {}, int(F.selecoes))]),
     el('div', {}, [el('i', {}, 'De uma seleção'), el('u', {},
-      pcg(todos.length ? R.simples.length / todos.length : null, 0))])
+      pcg(todos.length ? R.simples.length / todos.length : null, 0))]),
+    el('div', {}, [el('i', {}, 'Base de data'), el('u', {}, 'emissão do bilhete')]),
+    el('div', {}, [el('i', {}, 'Leitura'), el('u', {}, 'páginas ao vivo')])
   ]));
   q.appendChild(declara('Anulados e cancelados ficam fora de todos os totais financeiros. ' +
     'Bilhete e seleção são grãos separados: o valor de uma múltipla não é repetido por partida.'));
