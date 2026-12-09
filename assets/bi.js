@@ -1346,10 +1346,10 @@ function abreFolha(qual) {
 }
 function fechaFolha() { $('#folha').classList.remove('on'); document.body.style.overflow = ''; }
 
-const TITULOS = { executiva: 'Visão executiva', comercial: 'Comercial e rede',
+const TITULOS = { executiva: 'Visão executiva', analises: 'Análises', comercial: 'Comercial e rede',
                   rentabilidade: 'Rentabilidade', esportivo: 'Esportivo e produtos',
                   operacao: 'Operação' };
-const TELAS = ['executiva', 'comercial', 'rentabilidade', 'esportivo', 'operacao'];
+const TELAS = ['executiva', 'analises', 'comercial', 'rentabilidade', 'esportivo', 'operacao'];
 function mostraTela(n) {
   S.tela = n;
   TELAS.forEach(t =>
@@ -1362,6 +1362,7 @@ function mostraTela(n) {
 }
 function pintaTela() {
   if (S.tela === 'executiva') pintaExecutiva();
+  else if (S.tela === 'analises') pintaAnalises();
   else if (S.tela === 'comercial') pintaComercial();
   else if (S.tela === 'rentabilidade') pintaRentabilidade();
   else if (S.tela === 'esportivo') pintaEsportivo();

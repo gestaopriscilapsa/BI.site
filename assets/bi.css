@@ -488,3 +488,7 @@ svg.g{display:block;width:100%;height:auto;touch-action:pan-y}
 .esp-f button{background:var(--sf2);border:1px solid var(--ln2);border-radius:999px;
               padding:6px 12px;font-size:11.5px;color:var(--tx2);cursor:pointer;min-height:32px}
 .esp-f button.on{background:var(--lima-d);border-color:var(--lima);color:var(--lima)}
+.gx-lig{stroke:var(--ln2);stroke-width:1;stroke-dasharray:3 3}
+.gx-rot{fill:var(--tx2);font-size:10.5px}
+.tres{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+@media(max-width:420px){.tres{grid-template-columns:1fr}}

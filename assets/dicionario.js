@@ -323,6 +323,20 @@ const PAINEIS = {
             'comissões e resultado. São bases distintas e aparecem separadas.',
     cuidado: 'Não há lucro real aqui: custos operacionais vivem na planilha, não na API.'
   },
+  analises: {
+    nome: 'Análises',
+    resumo: 'A sala de análise: a formação do resultado passo a passo, os indicadores de ' +
+            'rentabilidade, a composição da carteira, quem movimenta, onde se ganha e se perde, ' +
+            'e quando a banca gira.',
+    responde: ['Como o resultado se formou, etapa por etapa?',
+               'Quanto a casa retém e quanto devolve?',
+               'Quem movimenta e com que margem?',
+               'Quais campeonatos, mercados e faixas de cotação dão e tiram?',
+               'Em que dia e hora a banca movimenta mais?'],
+    fontes: 'Bilhetes e seleções para tudo que é por aposta; resumo do Caixa para as comissões.',
+    cuidado: 'Margem alta com poucos bilhetes é ruído. Campeonato e mercado só têm atribuição ' +
+             'exata em bilhete de uma seleção, e a base vem escrita em cada bloco.'
+  },
   comercial: {
     nome: 'Comercial e rede',
     resumo: 'A atividade da rede ao longo de seis semanas: para onde o volume está indo, ' +
