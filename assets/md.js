@@ -46,6 +46,7 @@ function cartaoCard(titulo, id) {
 function pintaExecutiva() {
   const host = $('#telaExecutiva');
   host.innerHTML = '';
+  host.appendChild(cabecalhoPainel('executiva'));
   const F = S.fatos;
   if (!F) { host.appendChild(semDados('carregando')); return; }
 
@@ -112,6 +113,49 @@ function pintaExecutiva() {
     'Bilhete e seleção são grãos separados: o valor de uma múltipla não é repetido por partida.'));
   host.appendChild(q);
 
+  /* composição do apostado: para onde o dinheiro do período foi */
+  const comp = cartaoCard('Como o apostado do período se divide?');
+  comp.appendChild(el('p', { class: 'base' },
+    'Prêmios apurados e GGR saem dos bilhetes liquidados; o volume em aberto ainda não ' +
+    'tem desfecho e fica fora do resultado.'));
+  const hr = el('div', {});
+  comp.appendChild(hr);
+  rosca(hr, [
+    { rotulo: 'Prêmios apurados', valor: m.pago },
+    { rotulo: 'GGR', valor: Math.max(0, m.casa) },
+    { rotulo: 'Em aberto', valor: apostadoAberto }
+  ], { centro: 'apostado no período' });
+  if (m.casa < 0) comp.appendChild(declara('O GGR do período é negativo (' + din(m.casa) +
+    '), então não ocupa fatia: os prêmios superaram o apostado liquidado.'));
+  host.appendChild(comp);
+
+  /* série diária: volume e resultado, em gráficos separados porque as escalas diferem */
+  const dias = Array.from(new Set(todos.map(r => r.dia))).sort();
+  if (dias.length > 1) {
+    const porDia = new Map(dias.map(d => [d, []]));
+    todos.forEach(r => porDia.get(r.dia).push(r));
+    const vol = dias.map(d => porDia.get(d).reduce((t, r) => t + r.stake, 0));
+    const ggr = dias.map(d => medir(porDia.get(d)).casa);
+
+    const c1 = cartaoCard('Como o volume se distribuiu no período?', 'volume');
+    const h1 = el('div', {});
+    c1.appendChild(h1);
+    linha(h1, [{ nome: 'Volume apostado', pontos: vol }],
+      dias.map(d => brData(d).slice(0, 5)),
+      { fmt: din, fmtY: eixoMoeda, titulo: 'Volume por dia' });
+    c1.appendChild(declara('Pela data de emissão do bilhete.'));
+    host.appendChild(c1);
+
+    const c2 = cartaoCard('E o GGR, dia a dia?', 'ggr');
+    const h2 = el('div', {});
+    c2.appendChild(h2);
+    linha(h2, [{ nome: 'GGR', pontos: ggr }], dias.map(d => brData(d).slice(0, 5)),
+      { fmt: din, fmtY: eixoMoeda, titulo: 'GGR por dia' });
+    c2.appendChild(declara('Pela data de emissão, só dos bilhetes já liquidados. ' +
+      'Volume e GGR estão em gráficos separados porque têm escalas diferentes.'));
+    host.appendChild(c2);
+  }
+
   host.appendChild(avisoSemFonte('custos'));
   host.appendChild(avisoSemFonte('risco'));
 }
@@ -120,6 +164,7 @@ function pintaExecutiva() {
 function pintaRentabilidade() {
   const host = $('#telaRentabilidade');
   host.innerHTML = '';
+  host.appendChild(cabecalhoPainel('rentabilidade'));
   if (!C.series) {
     host.appendChild(el('div', { class: 'card' }, [
       el('div', { class: 'pergunta' }, 'Rentabilidade por semana'),
@@ -178,6 +223,22 @@ function pintaRentabilidade() {
   c.appendChild(declara('Semanas em andamento não são comparáveis às fechadas: ' +
     'estão marcadas e ficam fora da contagem abaixo.'));
   host.appendChild(c);
+
+  /* três percentuais na mesma unidade: um eixo só */
+  const cl = cartaoCard('Hold, payout e equilíbrio ao longo das semanas', 'REN-03');
+  const hl = el('div', {});
+  cl.appendChild(hl);
+  linha(hl, [
+    { nome: 'Hold', pontos: s.map(x => x.hold == null ? null : x.hold * 100) },
+    { nome: 'Equilíbrio', pontos: s.map(x => x.equilibrio == null ? null : x.equilibrio * 100) },
+    { nome: 'Payout', pontos: s.map(x => x.payout == null ? null : x.payout * 100) }
+  ], s.map(x => x.rotulo), {
+    fmt: v => v.toFixed(1).replace('.', ',') + '%',
+    fmtY: v => v.toFixed(0) + '%', titulo: 'Hold, equilíbrio e payout por semana'
+  });
+  cl.appendChild(declara('Os três são percentuais do apostado finalizado, por isso ' +
+    'dividem o mesmo eixo. Hold acima do equilíbrio significa comissões cobertas.'));
+  host.appendChild(cl);
 
   /* REN-05 */
   const neg = compl.filter(x => x.liquido < 0).length;
@@ -263,6 +324,7 @@ function blocoDimensao(titulo, id, rows, chave, ordem) {
 function pintaEsportivo() {
   const host = $('#telaEsportivo');
   host.innerHTML = '';
+  host.appendChild(cabecalhoPainel('esportivo'));
   const F = S.fatos;
   if (!F) { host.appendChild(semDados('carregando')); return; }
   const R = recorte();
@@ -276,6 +338,21 @@ function pintaEsportivo() {
       'então valem para 100% do apostado. Campeonato e mercado são propriedades da seleção, ' +
       'e só têm atribuição exata em bilhete de uma seleção — por isso vêm depois, com a base declarada.')
   ]));
+
+  const comp = cartaoCard('De onde vem o apostado?', 'ESP-06');
+  const hc = el('div', {});
+  comp.appendChild(hc);
+  const porPernas = new Map();
+  todos.forEach(r => {
+    const k = faixaPernas(r.pernas);
+    porPernas.set(k, (porPernas.get(k) || 0) + r.stake);
+  });
+  rosca(hc, ['1 seleção', '2 seleções', '3 seleções', '4 seleções', '5 ou mais']
+    .map(k => ({ rotulo: k, valor: porPernas.get(k) || 0 })),
+    { centro: 'apostado no período' });
+  comp.appendChild(declara('Número de seleções é propriedade do bilhete, então esta ' +
+    'divisão cobre todo o apostado do período.'));
+  host.appendChild(comp);
 
   host.appendChild(blocoDimensao('Simples ou múltipla?', 'ESP-06', todos,
     r => r.pernas <= 1 ? 'Simples' : 'Múltipla', ['Simples', 'Múltipla']));
@@ -330,6 +407,7 @@ function horas(ms) {
 function pintaOperacao() {
   const host = $('#telaOperacao');
   host.innerHTML = '';
+  host.appendChild(cabecalhoPainel('operacao'));
   const F = S.fatos;
   if (!F) { host.appendChild(semDados('carregando')); return; }
   const R = recorte();

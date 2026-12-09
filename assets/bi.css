@@ -164,14 +164,9 @@ svg.g{display:block;width:100%;height:auto;touch-action:pan-y}
 
 @media(min-width:900px){
   body{padding-bottom:0}
-  #topo,#nav,main,.det-t{max-width:1240px;margin-left:auto;margin-right:auto}
-  #nav{position:sticky;top:0;bottom:auto;border-top:0;border-bottom:1px solid var(--ln)}
-  #nav button{flex-direction:row;gap:8px;font-size:14px;min-height:54px}
-  main{padding:18px}
   .grade{display:grid;grid-template-columns:repeat(12,1fr);gap:12px}
   .c6{grid-column:span 6}.c4{grid-column:span 4}.c12{grid-column:span 12}.c3{grid-column:span 3}
-  .dest{grid-template-columns:repeat(4,minmax(0,1fr))}
-  .d .v{font-size:24px}
+  .d .v{font-size:22px}
 }
 
 /* ---------------------------------------------------- bilhete desenhado */
@@ -259,3 +254,83 @@ svg.g{display:block;width:100%;height:auto;touch-action:pan-y}
 .btn.exp{margin-top:12px;font-size:12.5px;padding:9px 14px}
 .base-decl{font-size:11.5px;color:var(--tx3);margin-top:10px;line-height:1.5}
 .ren-g u{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ------------------------------------------------------------- gráficos */
+.gx-caixa{position:relative}
+.gx{width:100%;height:auto;display:block;touch-action:pan-y}
+.gx-grade{stroke:var(--ln);stroke-width:1}
+.gx-zero{stroke:var(--ln2);stroke-width:1.5}
+.gx-eixo{fill:var(--tx3);font-size:11px}
+.gx-nome{fill:var(--tx2);font-size:11px}
+.gx-foco{stroke:var(--ln2);stroke-width:1;stroke-dasharray:3 3}
+.gx-fatia{stroke:var(--sf);stroke-width:2}
+.gx-centro{fill:var(--tx);font-size:21px;font-weight:500}
+.gx-centro-s{fill:var(--tx3);font-size:11px}
+.gx-rosca{max-width:300px;margin:0 auto}
+.gx-dica{position:absolute;top:4px;width:150px;background:var(--sf3);border:1px solid var(--ln2);
+         border-radius:9px;padding:8px 10px;font-size:11.5px;pointer-events:none;opacity:0;
+         transition:opacity .12s;z-index:5}
+.gx-dica.on{opacity:1}
+.gx-dica b{display:block;color:var(--tx3);font-weight:400;font-size:10.5px;margin-bottom:5px}
+.gx-dica span{display:flex;align-items:center;gap:6px;color:var(--tx2);line-height:1.7}
+.gx-dica u{text-decoration:none;color:var(--tx);margin-left:auto;font-variant-numeric:tabular-nums}
+.gx-dica i,.gx-leg i{width:9px;height:9px;border-radius:2px;flex:none;display:inline-block}
+.gx-leg{display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:12px}
+.gx-leg span{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--tx2)}
+.gx-leg u{text-decoration:none;color:var(--tx3)}
+
+/* ---------------------------------------------- cabeçalho de cada painel */
+.painel-cab{background:var(--sf);border:1px solid var(--ln);border-radius:var(--r);
+            padding:15px 16px;margin-bottom:12px}
+.painel-cab h2{margin:0 0 6px;font-size:15px;font-weight:500;display:flex;align-items:center;gap:8px}
+.painel-cab p{margin:0;font-size:12.5px;color:var(--tx2);line-height:1.55}
+.painel-cab .fontes{margin-top:9px;font-size:11px;color:var(--tx3)}
+.vb-l{margin:4px 0 12px;padding-left:18px}
+.vb-l li{font-size:12.5px;color:var(--tx2);line-height:1.6;margin-bottom:3px}
+
+/* =================================================== menu lateral e layout
+   Celular: navegação embaixo, polegar alcança.
+   Tablet e desktop: menu lateral sempre visível, com os nomes por extenso. */
+#lado{display:none}
+
+@media (min-width:760px){
+  #nav{display:none}
+  #lado{display:flex;flex-direction:column;gap:3px;position:fixed;left:0;top:0;bottom:0;width:214px;
+        background:var(--sf);border-right:1px solid var(--ln);padding:16px 10px;z-index:70;overflow-y:auto}
+  .lado-m{font-size:13px;letter-spacing:.14em;color:var(--tx3);padding:6px 10px 16px}
+  .lado-m b{color:var(--lima);font-weight:500}
+  #lado button{display:flex;align-items:center;gap:11px;background:none;border:0;cursor:pointer;
+               color:var(--tx2);font:inherit;font-size:13.5px;text-align:left;padding:11px 12px;
+               border-radius:10px;min-height:44px;width:100%}
+  #lado button:hover{background:var(--sf2);color:var(--tx)}
+  #lado button.on{background:var(--lima-d);color:var(--lima)}
+  #lado .ic{font-size:17px;line-height:1;width:20px;text-align:center;flex:none}
+  #lado em{font-style:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+  body{padding-left:214px}
+  main{padding:18px 22px calc(26px + env(safe-area-inset-bottom))}
+  #det{left:214px}
+  #verbete{align-items:center}
+  .vb-c{border-radius:16px;max-height:84vh}
+
+  /* o painel segue em coluna única; quem ganha colunas é o conteúdo */
+  main{max-width:1040px}
+  .dest{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .ren{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .ren-g{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+
+@media (min-width:1180px){
+  #lado{width:238px}
+  body{padding-left:238px}
+  #det{left:238px}
+  main{padding:20px 28px 30px;max-width:1180px}
+  .dest{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .ren{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .gx-rosca{max-width:340px}
+}
+
+/* tablet em pé e celular grande: dois cartões de número por linha já é o padrão */
+@media (max-width:759px){
+  main{padding:14px 14px calc(var(--nav) + 18px)}
+}

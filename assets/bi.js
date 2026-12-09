@@ -1253,7 +1253,8 @@ function mostraTela(n) {
   S.tela = n;
   TELAS.forEach(t =>
     $('#tela' + t.charAt(0).toUpperCase() + t.slice(1)).classList.toggle('on', t === n));
-  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.tela === n));
+  document.querySelectorAll('#nav button, #lado button').forEach(b =>
+    b.classList.toggle('on', b.dataset.tela === n));
   $('#tituloTela').textContent = TITULOS[n];
   window.scrollTo(0, 0);
   pintaTela();
@@ -1309,7 +1310,7 @@ async function carregar() {
 }
 
 function ligar() {
-  document.querySelectorAll('#nav button').forEach(b =>
+  document.querySelectorAll('#nav button, #lado button').forEach(b =>
     b.addEventListener('click', () => mostraTela(b.dataset.tela)));
   $('#btnPeriodo').addEventListener('click', () => abreFolha('periodo'));
   $('#btnFiltros').addEventListener('click', () => { usuarios().then(() => abreFolha('filtros')); });

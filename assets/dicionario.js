@@ -277,3 +277,99 @@ function botaoCsv(nome, cabecalho, obterLinhas) {
   return el('button', { class: 'btn exp', onclick: () => csv(nome, cabecalho, obterLinhas()) },
     'Exportar CSV');
 }
+
+/* ===================================================== explicação das abas */
+const PAINEIS = {
+  executiva: {
+    nome: 'Visão executiva',
+    resumo: 'O retrato do período inteiro em uma tela: quanto entrou, quanto saiu em ' +
+            'prêmios, o que sobrou antes e depois das comissões, e o que ainda está em jogo.',
+    responde: ['Quanto se apostou e quantos bilhetes foram emitidos?',
+               'Quanto do apostado virou prêmio e quanto ficou como GGR?',
+               'O que sobrou depois das comissões registradas?',
+               'Qual a obrigação máxima dos bilhetes ainda em aberto?'],
+    fontes: 'Bilhetes e seleções, para volume, prêmios e GGR. Resumo do Caixa, para ' +
+            'comissões e resultado. São bases distintas e aparecem separadas.',
+    cuidado: 'Não há lucro real aqui: custos operacionais vivem na planilha, não na API.'
+  },
+  comercial: {
+    nome: 'Comercial e rede',
+    resumo: 'A atividade da rede ao longo de seis semanas: para onde o volume está indo, ' +
+            'quem puxa para cima, quem puxa para baixo e o quanto a operação depende de poucos.',
+    responde: ['O volume está crescendo ou caindo?',
+               'A mudança veio de mais bilhetes ou de bilhete maior?',
+               'Quais operadores explicam a variação?',
+               'Quão concentrada está a rede?'],
+    fontes: 'Resumo do Caixa, uma leitura por semana. Resultado por usuário, para os rankings.',
+    cuidado: 'A API limita 31 dias por consulta e não guarda histórico: a série de seis ' +
+             'semanas é montada semana a semana e guardada neste aparelho.'
+  },
+  rentabilidade: {
+    nome: 'Rentabilidade',
+    resumo: 'Se a operação se paga. Hold, payout, quanto as comissões consomem do GGR e ' +
+            'qual margem a semana precisaria ter só para cobrir as comissões já apuradas.',
+    responde: ['Quanto do GGR as comissões consumiram?',
+               'Que hold a semana precisaria ter para empatar com as comissões?',
+               'Com que frequência a semana fecha negativa?',
+               'O que explica a diferença entre as duas últimas semanas?'],
+    fontes: 'A mesma série semanal do painel Comercial.',
+    cuidado: 'Equilíbrio aqui é observado, não contábil: considera só as comissões ' +
+             'registradas na API. Semanas em andamento não se comparam às fechadas.'
+  },
+  esportivo: {
+    nome: 'Esportivo e produtos',
+    resumo: 'Onde o dinheiro é ganho e perdido no jogo. Começa pelo que cobre toda a ' +
+            'movimentação e só depois desce para campeonato e mercado, com a base declarada.',
+    responde: ['Simples ou múltipla rende mais?',
+               'Qual faixa de cotação dá resultado?',
+               'Pré-jogo ou ao vivo?',
+               'Quais campeonatos e mercados são deficitários?'],
+    fontes: 'Bilhetes, para tipo, número de seleções e cotação. Seleções, para campeonato ' +
+            'e mercado.',
+    cuidado: 'O dinheiro está no bilhete e o campeonato está na seleção. Só o bilhete de ' +
+             'uma seleção permite atribuição exata — por isso a base de cada bloco vem escrita.'
+  },
+  operacao: {
+    nome: 'Operação',
+    resumo: 'A qualidade do processo: o que demora a liquidar, o que já passou da hora, ' +
+            'quem cancela mais e o que se movimenta no caixa entre operadores.',
+    responde: ['Quanto tempo leva para liquidar um bilhete?',
+               'O que já devia ter sido liquidado e não foi?',
+               'Quem cancela acima do normal?',
+               'O que se movimentou no caixa?'],
+    fontes: 'Bilhetes, seleções e lançamentos de caixa.',
+    cuidado: 'Não há trilha de auditoria na API: isto seleciona casos para revisão humana, ' +
+             'não aponta irregularidade.'
+  }
+};
+
+function cabecalhoPainel(chave) {
+  const p = PAINEIS[chave];
+  if (!p) return el('div');
+  const n = el('div', { class: 'painel-cab' });
+  const h = el('h2', {});
+  h.appendChild(document.createTextNode(p.nome));
+  const b = el('button', { class: 'verb', title: p.resumo }, el('i', {}, 'i'));
+  b.addEventListener('click', () => abrePainel(chave));
+  h.appendChild(b);
+  n.appendChild(h);
+  n.appendChild(el('p', {}, p.resumo));
+  n.appendChild(el('div', { class: 'fontes' }, 'Fontes: ' + p.fontes));
+  return n;
+}
+function abrePainel(chave) {
+  const p = PAINEIS[chave];
+  if (!p) return;
+  const f = $('#verbete');
+  f.innerHTML = '';
+  f.appendChild(el('div', { class: 'vb-c' }, [
+    el('h3', {}, p.nome),
+    el('p', { class: 'vb-f' }, p.resumo),
+    el('p', { class: 'vb-o' }, 'Responde:'),
+    el('ul', { class: 'vb-l' }, p.responde.map(r => el('li', {}, r))),
+    el('p', { class: 'vb-o' }, 'Fontes: ' + p.fontes),
+    el('p', { class: 'vb-o' }, 'Atenção: ' + p.cuidado),
+    el('button', { class: 'btn', onclick: () => f.classList.remove('on') }, 'Fechar')
+  ]));
+  f.classList.add('on');
+}

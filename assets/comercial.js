@@ -143,6 +143,7 @@ function pintaComercial() {
   const host = $('#comercialCorpo');
   if (!host) return;
   host.innerHTML = '';
+  host.appendChild(cabecalhoPainel('comercial'));
 
   if (!C.series && !C.erro) {
     host.appendChild(el('div', { class: 'card' }, [
@@ -195,6 +196,17 @@ function pintaComercial() {
     c.appendChild(g);
     return c;
   };
+
+  const cv = el('div', { class: 'card' });
+  cv.appendChild(el('div', { class: 'pergunta' },
+    rot('COM-01', 'Como o volume evoluiu nas seis semanas?')));
+  const hv = el('div', {});
+  cv.appendChild(hv);
+  linha(hv, [{ nome: 'Volume', pontos: s.map(x => x.volume) }], s.map(x => x.rotulo),
+    { fmt: din, fmtY: eixoMoeda, titulo: 'Volume por semana' });
+  cv.appendChild(el('p', { class: 'base-decl' },
+    'Semanas de segunda a domingo. A última pode estar em andamento.'));
+  host.appendChild(cv);
 
   host.appendChild(serieCard('Como o volume apostado evoluiu nas últimas seis semanas?',
     'Entradas registradas no Caixa por semana, de segunda a domingo. A barra mostra o ' +
