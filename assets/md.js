@@ -53,7 +53,78 @@ function cartaoCard(titulo, id) {
   return c;
 }
 
-/* ===================================================== 1. VISÃO EXECUTIVA */
+/* ===================================================== 1. VISÃO EXECUTIVA
+   Central de comando: muitos cartões compactos, cada um respondendo uma
+   pergunta, confrontados lado a lado. Os números são os da API validada.   */
+
+function mini(id, icone, tom, valor, sub) {
+  return el('div', { class: 'mn ' + tom }, [
+    el('div', { class: 'ic' }, icone),
+    el('div', { class: 'r' }, rot(id)),
+    el('div', { class: 'v' }, valor),
+    sub ? el('div', { class: 's', style: 'font-size:10px;color:var(--tx3);margin-top:3px' }, sub) : null,
+    el('div', { class: 'barra' })
+  ].filter(Boolean));
+}
+function kb(id, valor, fracao, sub, tom) {
+  const f = (fracao == null || isNaN(fracao)) ? null : Math.max(0, Math.min(1, fracao));
+  return el('div', { class: 'kb' }, [
+    el('div', { class: 't' }, [
+      el('div', { class: 'r' }, rot(id)),
+      el('div', { class: 'p' }, f == null ? 'N/A' : pcg(f))
+    ]),
+    el('div', { class: 'v' + (tom ? ' ' + tom : '') }, valor),
+    el('div', { class: 'tr' }, el('i', {
+      style: 'width:' + (f == null ? 0 : f * 100) + '%' + (tom === 'neg' ? ';background:var(--neg)' : '')
+    })),
+    sub ? el('div', { class: 's' }, sub) : null
+  ].filter(Boolean));
+}
+function listaPart(itens, aoTocar) {
+  const n = el('div', { class: 'lp' });
+  const max = Math.max.apply(null, itens.map(i => Math.abs(i.v)).concat([1e-9]));
+  itens.forEach(i => {
+    const b = el('button', { class: 'lp-i' }, [
+      el('span', { class: 'lp-n' }, i.rotulo),
+      el('span', { class: 'lp-v' }, i.texto),
+      el('span', { class: 'lp-t' }, el('i', {
+        style: 'width:' + (Math.abs(i.v) / max * 100) + '%' +
+               (i.v < 0 ? ';background:var(--neg)' : '')
+      })),
+      i.sub ? el('span', { class: 'lp-s' }, i.sub) : null
+    ].filter(Boolean));
+    if (aoTocar) b.addEventListener('click', () => aoTocar(i));
+    n.appendChild(b);
+  });
+  return n;
+}
+function cartaoAbas(titulo, verbete, abas) {
+  const c = el('div', { class: 'card' });
+  c.appendChild(el('div', { class: 'pergunta' }, verbete ? rot(verbete, titulo) : titulo));
+  const barra = el('div', { class: 'abas' });
+  const corpo = el('div');
+  abas.forEach((a, i) => {
+    const b = el('button', { class: i === 0 ? 'on' : '' }, a.nome);
+    b.addEventListener('click', () => {
+      Array.from(barra.children).forEach(x => x.classList.remove('on'));
+      b.classList.add('on');
+      corpo.innerHTML = '';
+      corpo.appendChild(a.monta());
+    });
+    barra.appendChild(b);
+  });
+  c.appendChild(barra);
+  corpo.appendChild(abas[0].monta());
+  c.appendChild(corpo);
+  return c;
+}
+function topo(mapa, n, fmt) {
+  return Array.from(mapa.entries())
+    .sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))
+    .slice(0, n)
+    .map(([k, v]) => ({ rotulo: k, v: v, texto: (fmt || din)(v) }));
+}
+
 function pintaExecutiva() {
   const host = $('#telaExecutiva');
   host.innerHTML = '';
@@ -67,189 +138,240 @@ function pintaExecutiva() {
   const abertos = todos.filter(r => !r.liquidado);
   const apostadoAberto = abertos.reduce((t, r) => t + r.stake, 0);
   const potencial = abertos.reduce((t, r) => t + (r.odd != null ? r.stake * r.odd : r.stake), 0);
-  const emitidos = todos.length + (F.cancelados || []).length;
   const volume = todos.reduce((t, r) => t + r.stake, 0);
+  const canc = F.cancelados || [];
 
-  /* período sem movimento não é falha: é um dia que ainda não começou a girar */
-  if (!todos.length) {
-    const v = el('div', { class: 'card' });
-    v.appendChild(el('div', { class: 'pergunta' }, 'Este período ainda não tem movimento'));
-    v.appendChild(el('p', { class: 'base' },
-      'A leitura foi feita e a API respondeu: ' + S.rotPeriodo + ' não registra bilhete válido ' +
-      'até agora. A operação fecha o dia pelo fuso ' + ((S.ctx && S.ctx.fuso) || 'da plataforma') +
-      ', onde agora são ' +
-      (S.ctx && S.ctx.fuso
-        ? new Date().toLocaleTimeString('pt-BR', { timeZone: S.ctx.fuso, hour: '2-digit', minute: '2-digit' })
-        : new Date().toLocaleTimeString('pt-BR')) + '.'));
-    const bs = el('div', { style: 'display:flex;gap:9px;flex-wrap:wrap' });
-    PERIODOS().filter(p => ['Ontem', 'Semana atual', 'Últimas 6 semanas'].indexOf(p.rotulo) >= 0)
-      .forEach(p => {
-        const b = el('button', { class: 'btn' }, 'Ver ' + p.rotulo.toLowerCase());
-        b.addEventListener('click', () => {
-          S.de = p.de; S.ate = p.ate; S.rotPeriodo = p.rotulo; carregar();
-        });
-        bs.appendChild(b);
-      });
-    v.appendChild(bs);
-    host.appendChild(v);
-  }
+  if (!todos.length) { host.appendChild(semMovimento()); return; }
 
-  const g = el('div', { class: 'dest-cor' });
-  g.appendChild(cartaoCor('volume', '◎', 'lima', din(volume),
-    int(todos.length) + ' bilhetes válidos · ticket ' +
-    (todos.length ? din(volume / todos.length) : 'N/A')));
-  g.appendChild(cartaoCor('apostadoFinalizado', '▣', 'neutro', din(m.stake),
-    int(m.n) + ' bilhetes liquidados'));
-  g.appendChild(cartaoCor('ggr', '◭', m.casa >= 0 ? 'lima' : 'rubro', din(m.casa),
-    'hold ' + pcg(m.stake > 0 ? m.casa / m.stake : null) + ' · prêmios ' + din(m.pago)));
-  g.appendChild(cartaoCor('aberto', '◷', 'ambar', din(apostadoAberto),
-    int(abertos.length) + ' bilhetes · obrigação até ' + din(potencial)));
-  host.appendChild(g);
+  const cmd = el('div', { class: 'cmd' });
+  const c1 = el('div', { class: 'col' });
+  const c2 = el('div', { class: 'col' });
+  const c3 = el('div', { class: 'col' });
+  cmd.appendChild(c1); cmd.appendChild(c2); cmd.appendChild(c3);
+  host.appendChild(cmd);
 
-  /* comissões e resultado vêm do Caixa, não dos bilhetes */
-  const cr = cartaoCard('Resultado após as comissões registradas', 'resultado');
-  const alvo = el('div', { class: 'dest' });
-  cr.appendChild(alvo);
-  cr.appendChild(declara('O Caixa é a fonte das comissões; os bilhetes são a fonte do GGR. ' +
-    'São bases distintas por construção: o Caixa fecha pela política CAIXA_USERS_OPEN_INCLUSIVE, ' +
-    'isto é, pelo caixa aberto de cada operador, enquanto os bilhetes são contados pela data de ' +
-    'emissão. Em períodos curtos os dois números divergem legitimamente; em semanas fechadas ' +
-    'eles convergem. Não some um com o outro.'));
-  host.appendChild(cr);
-  resumoPeriodo().then(res => {
-    alvo.innerHTML = '';
-    if (!res) { alvo.appendChild(el('p', { class: 'base' }, 'Resumo do Caixa indisponível agora.')); return; }
-    alvo.appendChild(cartao('comissoes', din(res.comissoes),
-      'cambista, gerente, gerente de área e participações'));
-    if (S.ctx && S.ctx.faltaNaoEhZero && res.semCobertura && res.semCobertura.length) {
-      cr.appendChild(el('div', { class: 'semfonte' }, [
-        el('b', {}, 'Rubrica sem valor'),
-        document.createTextNode('A API avisa que ausência de cobertura não é zero. ' +
-          'Vieram zeradas: ' + res.semCobertura.join(', ') + '. Pode ser ausência de registro ' +
-          'no período, não necessariamente comissão igual a zero.')
-      ]));
-    }
-    alvo.appendChild(cartao('resultado', din(res.liquido),
-      'margem ' + pcg(res.volume > 0 ? res.liquido / res.volume : null), sinalCls(res.liquido)));
-  });
+  /* ---------------------------------------------------- coluna 1 */
+  const tresMini = el('div', { class: 'mini' });
+  tresMini.appendChild(mini('volume', '◎', 'lima', din(volume), int(todos.length) + ' bilhetes'));
+  tresMini.appendChild(mini('ticket', '▤', 'neutro',
+    todos.length ? din(volume / todos.length) : 'N/A', 'por bilhete'));
+  tresMini.appendChild(mini('aberto', '◷', 'ambar', din(apostadoAberto),
+    int(abertos.length) + ' em aberto'));
+  c1.appendChild(tresMini);
 
-  /* obrigações em aberto: o que dá para dizer sem modelo de risco */
-  const ex = cartaoCard('Qual a obrigação máxima ainda em aberto?', 'exposicao');
-  ex.appendChild(el('p', { class: 'base' },
-    'Soma de valor apostado × cotação total dos bilhetes ainda não liquidados.'));
-  const ge = el('div', { class: 'dest' });
-  ge.appendChild(cartao('exposicao', din(potencial), int(abertos.length) + ' bilhetes'));
-  ge.appendChild(cartao('aberto', din(apostadoAberto), 'já recebido desses bilhetes'));
-  ex.appendChild(ge);
-  ex.appendChild(declara('Essa soma é o cenário em que todos se confirmassem ao mesmo tempo. ' +
-    'Não é perda esperada, e a API não oferece probabilidade para calcular uma.'));
-  host.appendChild(ex);
-
-  /* qualidade e composição da base lida */
-  const q = cartaoCard('Sobre o que estes números falam');
-  q.appendChild(el('div', { class: 'ren-g' }, [
-    el('div', {}, [el('i', {}, 'Período'), el('u', {}, S.rotPeriodo)]),
-    el('div', {}, [el('i', {}, 'Fuso da operação'),
-      el('u', {}, (S.ctx && S.ctx.fuso) || 'não informado')]),
-    el('div', {}, [el('i', {}, 'Extraído em'), el('u', {},
-      S.ctx && S.ctx.extraidoEm ? new Date(S.ctx.extraidoEm).toLocaleString('pt-BR') : '—')]),
-    el('div', {}, [el('i', {}, 'Bilhetes emitidos'), el('u', {}, int(emitidos))]),
-    el('div', {}, [el('i', {}, 'Anulados e cancelados'), el('u', {}, int((F.cancelados || []).length))]),
-    el('div', {}, [el('i', {}, 'Seleções lidas'), el('u', {}, int(F.selecoes))]),
-    el('div', {}, [el('i', {}, 'De uma seleção'), el('u', {},
-      pcg(todos.length ? R.simples.length / todos.length : null, 0))]),
-    el('div', {}, [el('i', {}, 'Base de data'), el('u', {}, 'emissão do bilhete')]),
-    el('div', {}, [el('i', {}, 'Leitura'), el('u', {}, 'páginas ao vivo')])
-  ]));
-  q.appendChild(declara('Anulados e cancelados ficam fora de todos os totais financeiros. ' +
-    'Bilhete e seleção são grãos separados: o valor de uma múltipla não é repetido por partida.'));
-  host.appendChild(q);
-
-  /* como os liquidados terminaram: ganho, perdido e encerrado antes */
-  const porSt = st => todos.filter(r => r.liquidado && r.st === st);
-  const gan = porSt('WON'), per = porSt('LOST'), enc = porSt('CASHED_OUT');
-  const soma = (l, c) => l.reduce((t, r) => t + r[c], 0);
-  const des = cartaoCard('Como os bilhetes liquidados terminaram?', 'apostadoFinalizado');
-  des.appendChild(el('p', { class: 'base' },
-    'Os três desfechos somam o apostado finalizado. Anulados e cancelados não entram.'));
-  const gd = el('div', { class: 'ren' });
-  [['Ganhos', 'ganhos', gan, 'g'], ['Perdidos', 'perdidos', per, 'p'],
-   ['Encerrados antes', 'encerrados', enc, 'a']].forEach(([rotulo, verb, lista, cl]) => {
-    const ap = soma(lista, 'stake'), pg = soma(lista, 'pago');
-    const bl = el('div', { class: 'ren-s' });
-    bl.appendChild(el('div', { class: 'ren-c' }, [
-      el('b', {}, rot(verb, rotulo)),
-      el('span', { class: sinalCls(ap - pg) }, din(ap - pg))
-    ]));
-    const gg = el('div', { class: 'ren-g' });
-    const cel = (r, v, c2) => gg.appendChild(el('div', {}, [el('i', {}, r), el('u', { class: c2 || '' }, v)]));
-    cel('Bilhetes', int(lista.length));
-    cel('Participação', pcg(m.n ? lista.length / m.n : null, 0));
-    cel('Apostado', din(ap));
-    cel('Pago', din(pg));
-    cel('Resultado casa', din(ap - pg), sinalCls(ap - pg));
-    cel('Hold', pcg(ap > 0 ? (ap - pg) / ap : null));
-    bl.appendChild(gg);
-    gd.appendChild(bl);
-  });
-  des.appendChild(gd);
-  const hd = el('div', {});
-  des.appendChild(hd);
-  rosca(hd, [
-    { rotulo: 'Ganhos', valor: soma(gan, 'stake') },
-    { rotulo: 'Perdidos', valor: soma(per, 'stake') },
-    { rotulo: 'Encerrados antes', valor: soma(enc, 'stake') }
-  ], { centro: 'apostado finalizado' });
-  des.appendChild(declara('Fonte: bilhetes do período, pelas situações WON, LOST e ' +
-    'CASHED_OUT da API. “Resultado casa” é o apostado menos o que foi pago — ' +
-    'nos ganhos ele é naturalmente negativo.'));
-  host.appendChild(des);
-
-  /* composição do apostado: para onde o dinheiro do período foi */
-  const comp = cartaoCard('Como o apostado do período se divide?');
-  comp.appendChild(el('p', { class: 'base' },
-    'Prêmios apurados e GGR saem dos bilhetes liquidados; o volume em aberto ainda não ' +
-    'tem desfecho e fica fora do resultado.'));
-  const hr = el('div', {});
-  comp.appendChild(hr);
-  medidor(hr, [
+  /* medidor: como o apostado se decompõe, com o hold no centro */
+  const gm = el('div', { class: 'card' });
+  gm.appendChild(el('div', { class: 'pergunta' }, rot('hold', 'Para onde foi o apostado?')));
+  gm.appendChild(el('p', { class: 'base' },
+    'Prêmios e GGR saem dos bilhetes liquidados; o que está em aberto ainda não tem desfecho.'));
+  const hm = el('div', {});
+  gm.appendChild(hm);
+  medidor(hm, [
     { rotulo: 'Prêmios apurados', valor: m.pago, cor: CORES[2] },
     { rotulo: 'GGR', valor: Math.max(0, m.casa), cor: '#86ad22' },
     { rotulo: 'Em aberto', valor: apostadoAberto, cor: CORES[3] }
-  ], { centro: din(volume), rotulo: 'apostado no período' });
-  if (m.casa < 0) comp.appendChild(declara('O GGR do período é negativo (' + din(m.casa) +
-    '), então não ocupa fatia: os prêmios superaram o apostado liquidado.'));
-  host.appendChild(comp);
+  ], { centro: pcg(m.stake > 0 ? m.casa / m.stake : null), rotulo: 'hold bruto' });
+  /* fichas de esporte, como a régua de ícones da referência */
+  const esportes = new Map();
+  todos.forEach(r => esportes.set(r.esporte, (esportes.get(r.esporte) || 0) + r.stake));
+  const fichas = el('div', { class: 'esp-f' });
+  const fichaBtn = (valor, texto) => {
+    const b = el('button', { class: S.fEsporte === valor ? 'on' : '' }, texto);
+    b.addEventListener('click', () => { S.fEsporte = valor; guarda(); pintaTudo(); });
+    return b;
+  };
+  fichas.appendChild(fichaBtn('', 'Todos'));
+  Array.from(esportes.entries()).sort((a, b) => b[1] - a[1])
+    .forEach(([k]) => fichas.appendChild(fichaBtn(k, k)));
+  gm.appendChild(fichas);
+  c1.appendChild(gm);
 
-  /* série diária: volume e resultado, em gráficos separados porque as escalas diferem */
+  /* top campeonatos, pela base declarada */
+  const porLiga = new Map();
+  R.simples.forEach(r => porLiga.set(r.liga, (porLiga.get(r.liga) || 0) + r.stake));
+  const cl = el('div', { class: 'card' });
+  cl.appendChild(el('div', { class: 'pergunta' }, rot('ESP-01', 'Onde está concentrado o apostado?')));
+  cl.appendChild(el('p', { class: 'base' },
+    'Campeonatos com mais entrada. Base: bilhetes de uma seleção, ' +
+    pcg(todos.length ? R.simples.length / todos.length : null, 0) + ' dos bilhetes do período.'));
+  if (porLiga.size) cl.appendChild(listaPart(topo(porLiga, 6)));
+  else cl.appendChild(semDados('filtros'));
+  c1.appendChild(cl);
+
+  /* ---------------------------------------------------- coluna 2 */
+  c2.appendChild(kb('apostadoFinalizado', din(m.stake), volume > 0 ? m.stake / volume : null,
+    int(m.n) + ' de ' + int(todos.length) + ' bilhetes já liquidados'));
+  c2.appendChild(kb('payout', din(m.pago), m.stake > 0 ? m.pago / m.stake : null,
+    'prêmios sobre o apostado finalizado'));
+  c2.appendChild(kb('ggr', din(m.casa), m.stake > 0 ? Math.abs(m.casa) / m.stake : null,
+    m.casa >= 0 ? 'a casa ficou com esta parte' : 'os prêmios superaram o apostado liquidado',
+    m.casa < 0 ? 'neg' : null));
+
+  /* o cartão que confronta as análises */
+  const ganhos = todos.filter(r => r.liquidado && r.st === 'WON');
+  const perdidos = todos.filter(r => r.liquidado && r.st === 'LOST');
+  const encerr = todos.filter(r => r.liquidado && r.st === 'CASHED_OUT');
+  const soma = (l, c) => l.reduce((t, r) => t + r[c], 0);
+  const porMercado = new Map(), porFonte = new Map(), porCambista = new Map(), porPernas = new Map();
+  R.simples.forEach(r => porMercado.set(r.mercado,
+    (porMercado.get(r.mercado) || 0) + (r.liquidado ? r.stake - r.pago : 0)));
+  todos.forEach(r => {
+    porFonte.set(fonteNome(r.canal), (porFonte.get(fonteNome(r.canal)) || 0) + r.stake);
+    const u = nomeDe('user', r.user);
+    porCambista.set(u, (porCambista.get(u) || 0) + r.stake);
+    const k = faixaPernas(r.pernas);
+    porPernas.set(k, (porPernas.get(k) || 0) + r.stake);
+  });
+  c2.appendChild(cartaoAbas('O que explica o resultado?', null, [
+    { nome: 'Desfecho', monta: () => listaPart([
+        { rotulo: 'Ganhos', v: soma(ganhos, 'stake') - soma(ganhos, 'pago'),
+          texto: din(soma(ganhos, 'stake') - soma(ganhos, 'pago')),
+          sub: int(ganhos.length) + ' bilhetes · pago ' + din(soma(ganhos, 'pago')) },
+        { rotulo: 'Perdidos', v: soma(perdidos, 'stake'), texto: din(soma(perdidos, 'stake')),
+          sub: int(perdidos.length) + ' bilhetes · fica com a casa' },
+        { rotulo: 'Encerrados antes', v: soma(encerr, 'stake') - soma(encerr, 'pago'),
+          texto: din(soma(encerr, 'stake') - soma(encerr, 'pago')),
+          sub: int(encerr.length) + ' bilhetes · devolvido ' + din(soma(encerr, 'pago')) }
+      ]) },
+    { nome: 'Mercado', monta: () => porMercado.size
+        ? listaPart(topo(porMercado, 6)) : semDados('filtros') },
+    { nome: 'Cambista', monta: () => listaPart(topo(porCambista, 6)) },
+    { nome: 'Tipo', monta: () => listaPart(topo(porPernas, 6)) },
+    { nome: 'Fonte', monta: () => listaPart(topo(porFonte, 6)) }
+  ]));
+
+  /* comissões e resultado, do Caixa */
+  const cr = el('div', { class: 'card' });
+  cr.appendChild(el('div', { class: 'pergunta' }, rot('resultado', 'Quanto sobrou após as comissões?')));
+  const alvo = el('div', {});
+  cr.appendChild(alvo);
+  alvo.appendChild(el('p', { class: 'base' }, 'lendo o resumo do Caixa…'));
+  cr.appendChild(declara('O Caixa fecha pela política CAIXA_USERS_OPEN_INCLUSIVE, pelo caixa aberto ' +
+    'de cada operador; os bilhetes são contados pela data de emissão. Em períodos curtos os dois ' +
+    'divergem legitimamente; em semanas fechadas convergem. Não some um com o outro.'));
+  c2.appendChild(cr);
+  resumoPeriodo().then(res => {
+    alvo.innerHTML = '';
+    if (!res) { alvo.appendChild(el('p', { class: 'base' }, 'Resumo do Caixa indisponível agora.')); return; }
+    alvo.appendChild(kb('comissoes', din(res.comissoes),
+      res.ggr > 0 ? res.comissoes / res.ggr : null, 'quanto as comissões consumiram do GGR'));
+    alvo.appendChild(el('div', { style: 'height:12px' }));
+    alvo.appendChild(kb('resultado', din(res.liquido),
+      res.volume > 0 ? Math.abs(res.liquido) / res.volume : null,
+      'margem após comissões sobre o volume do Caixa',
+      res.liquido < 0 ? 'neg' : null));
+  });
+
+  /* ---------------------------------------------------- coluna 3 */
+  const res = el('div', { class: 'card' });
+  res.appendChild(el('div', { class: 'pergunta' }, 'A leitura desta tela'));
+  res.appendChild(el('div', { class: 'ren-g' }, [
+    el('div', {}, [el('i', {}, 'Período'), el('u', {}, S.rotPeriodo)]),
+    el('div', {}, [el('i', {}, 'Fuso da operação'), el('u', {}, (S.ctx && S.ctx.fuso) || '—')]),
+    el('div', {}, [el('i', {}, 'Extraído em'), el('u', {},
+      S.ctx && S.ctx.extraidoEm ? new Date(S.ctx.extraidoEm).toLocaleTimeString('pt-BR') : '—')]),
+    el('div', {}, [el('i', {}, 'Bilhetes emitidos'), el('u', {}, int(todos.length + canc.length))]),
+    el('div', {}, [el('i', {}, 'Anulados'), el('u', {}, int(canc.length))]),
+    el('div', {}, [el('i', {}, 'Seleções lidas'), el('u', {}, int(F.selecoes))])
+  ]));
+  res.appendChild(declara('Anulados e cancelados ficam fora de todos os totais financeiros. ' +
+    'Bilhete e seleção são grãos separados: o valor de uma múltipla não é repetido por partida.'));
+  c3.appendChild(res);
+
+  const doisMini = el('div', { class: 'mini', style: 'grid-template-columns:repeat(2,minmax(0,1fr))' });
+  doisMini.appendChild(mini('ggr', '▲', m.casa >= 0 ? 'lima' : 'rubro', din(m.casa),
+    'hold ' + pcg(m.stake > 0 ? m.casa / m.stake : null)));
+  doisMini.appendChild(mini('premios', '▼', 'rubro', din(m.pago),
+    'payout ' + pcg(m.stake > 0 ? m.pago / m.stake : null)));
+  c3.appendChild(doisMini);
+
+  /* movimento por dia */
   const dias = Array.from(new Set(todos.map(r => r.dia))).sort();
+  const cmov = el('div', { class: 'card' });
+  cmov.appendChild(el('div', { class: 'pergunta' }, rot('volume', 'Movimento no período')));
   if (dias.length > 1) {
     const porDia = new Map(dias.map(d => [d, []]));
     todos.forEach(r => porDia.get(r.dia).push(r));
-    const vol = dias.map(d => porDia.get(d).reduce((t, r) => t + r.stake, 0));
-    const ggr = dias.map(d => medir(porDia.get(d)).casa);
-
-    const c1 = cartaoCard('Como o volume se distribuiu no período?', 'volume');
-    const h1 = el('div', {});
-    c1.appendChild(h1);
-    linha(h1, [{ nome: 'Volume apostado', pontos: vol }],
-      dias.map(d => brData(d).slice(0, 5)),
-      { fmt: din, fmtY: eixoMoeda, titulo: 'Volume por dia' });
-    c1.appendChild(declara('Pela data de emissão do bilhete.'));
-    host.appendChild(c1);
-
-    const c2 = cartaoCard('E o GGR, dia a dia?', 'ggr');
-    const h2 = el('div', {});
-    c2.appendChild(h2);
-    linha(h2, [{ nome: 'GGR', pontos: ggr }], dias.map(d => brData(d).slice(0, 5)),
-      { fmt: din, fmtY: eixoMoeda, titulo: 'GGR por dia' });
-    c2.appendChild(declara('Pela data de emissão, só dos bilhetes já liquidados. ' +
-      'Volume e GGR estão em gráficos separados porque têm escalas diferentes.'));
-    host.appendChild(c2);
+    const hmov = el('div', {});
+    cmov.appendChild(hmov);
+    linha(hmov, [
+      { nome: 'Volume', pontos: dias.map(d => porDia.get(d).reduce((t, r) => t + r.stake, 0)) },
+      { nome: 'Prêmios', pontos: dias.map(d => medir(porDia.get(d)).pago) }
+    ], dias.map(d => brData(d).slice(0, 5)),
+      { fmt: din, fmtY: eixoMoeda, titulo: 'Volume e prêmios por dia' });
+    cmov.appendChild(declara('Os dois estão em dinheiro, no mesmo eixo. Pela data de emissão.'));
+  } else {
+    const porHora = new Map();
+    todos.forEach(r => { if (r.horaAposta != null)
+      porHora.set(r.horaAposta, (porHora.get(r.horaAposta) || 0) + r.stake); });
+    const hs = Array.from(porHora.keys()).sort((a, b) => a - b);
+    const hmov = el('div', {});
+    cmov.appendChild(hmov);
+    if (hs.length > 1) {
+      linha(hmov, [{ nome: 'Volume', pontos: hs.map(h => porHora.get(h)) }],
+        hs.map(h => String(h).padStart(2, '0') + 'h'),
+        { fmt: din, fmtY: eixoMoeda, titulo: 'Volume por hora' });
+      cmov.appendChild(declara('Um dia só: a série é por hora de emissão.'));
+    } else cmov.appendChild(semDados('volume'));
   }
+  c3.appendChild(cmov);
+
+  /* obrigações em aberto */
+  c3.appendChild(kb('exposicao', din(potencial),
+    potencial > 0 ? apostadoAberto / potencial : null,
+    'a régua mostra quanto desse prêmio potencial já entrou como aposta. ' +
+    'Não é perda esperada: a API não oferece probabilidade.'));
+
+  /* lançamentos recentes */
+  const cl2 = el('div', { class: 'card' });
+  cl2.appendChild(el('div', { class: 'pergunta' }, rot('lancamentos', 'Lançamentos de caixa')));
+  const l = F.lancamentos;
+  if (!l || !l.length) {
+    cl2.appendChild(el('p', { class: 'base' },
+      l ? 'Nenhum lançamento no período.' : 'Lançamentos indisponíveis agora.'));
+  } else {
+    const lista = el('div');
+    l.slice().sort((a, b) => Math.abs(b.valor) - Math.abs(a.valor)).slice(0, 6).forEach(x => {
+      lista.appendChild(el('div', { class: 'tx' }, [
+        el('div', { class: 'ic' }, x.transferencia ? '⇄' : '＄'),
+        el('div', { class: 'c' }, [
+          el('div', { class: 'n' }, x.tipo || 'lançamento'),
+          el('div', { class: 'd' }, brData(x.dia) + ' · ' + (x.status || 'sem situação'))
+        ]),
+        el('div', { class: 'v' }, din(x.valor))
+      ]));
+    });
+    cl2.appendChild(lista);
+    cl2.appendChild(declara('Valor interno da plataforma, não caixa bancário. ' +
+      'Não se soma ao GGR sem regra de reconciliação.'));
+  }
+  c3.appendChild(cl2);
 
   host.appendChild(avisoSemFonte('custos'));
   host.appendChild(avisoSemFonte('risco'));
+}
+
+function semMovimento() {
+  const v = el('div', { class: 'card' });
+  v.appendChild(el('div', { class: 'pergunta' }, 'Este período ainda não tem movimento'));
+  v.appendChild(el('p', { class: 'base' },
+    'A leitura foi feita e a API respondeu: ' + S.rotPeriodo + ' não registra bilhete válido ' +
+    'até agora. A operação fecha o dia pelo fuso ' + ((S.ctx && S.ctx.fuso) || 'da plataforma') +
+    ', onde agora são ' +
+    (S.ctx && S.ctx.fuso
+      ? new Date().toLocaleTimeString('pt-BR', { timeZone: S.ctx.fuso, hour: '2-digit', minute: '2-digit' })
+      : new Date().toLocaleTimeString('pt-BR')) + '.'));
+  const bs = el('div', { style: 'display:flex;gap:9px;flex-wrap:wrap' });
+  PERIODOS().filter(p => ['Ontem', 'Semana atual', 'Semana anterior'].indexOf(p.rotulo) >= 0)
+    .forEach(p => {
+      const b = el('button', { class: 'btn' }, 'Ver ' + p.rotulo.toLowerCase());
+      b.addEventListener('click', () => {
+        S.de = p.de; S.ate = p.ate; S.rotPeriodo = p.rotulo; carregar();
+      });
+      bs.appendChild(b);
+    });
+  v.appendChild(bs);
+  return v;
 }
 
 /* carregamento com forma e progresso: a leitura de um dia inteiro leva

@@ -415,3 +415,76 @@ svg.g{display:block;width:100%;height:auto;touch-action:pan-y}
   .t1 h1{font-size:15.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .t1{gap:8px}
 }
+
+/* ====================================================== central de comando
+   Três colunas no desktop, duas no tablet, uma no celular. Cada cartão
+   responde uma pergunta; a densidade é proposital. */
+.cmd{display:grid;grid-template-columns:1fr;gap:12px;align-items:start}
+@media(min-width:760px){.cmd{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1180px){.cmd{grid-template-columns:1.05fr 1fr .95fr}}
+.col{display:flex;flex-direction:column;gap:12px;min-width:0}
+
+.mini{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.mn{border-radius:16px;padding:12px 12px 13px;min-width:0;position:relative;overflow:hidden}
+.mn .ic{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;
+        justify-content:center;font-size:13px;margin-bottom:9px}
+.mn .r{font-size:10.5px;color:var(--tx2);line-height:1.25;margin-bottom:3px;
+       display:flex;align-items:center;gap:5px}
+.mn .v{font-size:clamp(13.5px,3.9vw,18px);font-weight:500;letter-spacing:-.02em;
+       font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mn .barra{height:3px;border-radius:3px;margin-top:9px}
+.mn.lima{background:linear-gradient(160deg,#243006,#1d2608)}
+.mn.lima .ic{background:var(--lima);color:var(--lima-t)}.mn.lima .v{color:var(--lima)}
+.mn.lima .barra{background:var(--lima)}
+.mn.ambar{background:linear-gradient(160deg,#30230a,#241a07)}
+.mn.ambar .ic{background:var(--amb);color:#1a1203}.mn.ambar .v{color:var(--amb)}
+.mn.ambar .barra{background:var(--amb)}
+.mn.rubro{background:linear-gradient(160deg,#30100f,#24100f)}
+.mn.rubro .ic{background:var(--neg);color:#2a0b0a}.mn.rubro .v{color:var(--neg)}
+.mn.rubro .barra{background:var(--neg)}
+.mn.neutro{background:var(--sf);border:1px solid var(--ln)}
+.mn.neutro .ic{background:var(--sf3);color:var(--tx2)}.mn.neutro .barra{background:var(--ln2)}
+
+/* cartão largo com régua de proporção */
+.kb{background:var(--sf);border:1px solid var(--ln);border-radius:18px;padding:13px 15px 14px}
+.kb .t{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.kb .r{font-size:12px;color:var(--tx2);display:flex;align-items:center;gap:6px;min-width:0}
+.kb .p{font-size:11.5px;color:var(--tx3);font-variant-numeric:tabular-nums;flex:none}
+.kb .v{font-size:21px;font-weight:500;margin-top:5px;font-variant-numeric:tabular-nums;
+       letter-spacing:-.02em;white-space:nowrap;overflow:hidden}
+.kb .tr{height:4px;background:var(--sf3);border-radius:4px;margin-top:10px;overflow:hidden}
+.kb .tr i{display:block;height:100%;border-radius:4px;background:var(--lima)}
+.kb .s{font-size:11px;color:var(--tx3);margin-top:7px;line-height:1.4}
+
+/* lista com barra de participação */
+.lp{display:flex;flex-direction:column;gap:11px;margin-top:4px}
+.lp-i{display:grid;grid-template-columns:1fr auto;gap:3px 10px;min-width:0;cursor:pointer;
+      background:none;border:0;padding:0;text-align:left;color:inherit;font:inherit}
+.lp-n{font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.lp-v{font-size:12.5px;font-variant-numeric:tabular-nums;color:var(--tx)}
+.lp-t{grid-column:1 / -1;height:5px;background:var(--sf3);border-radius:5px;overflow:hidden}
+.lp-t i{display:block;height:100%;border-radius:5px;background:var(--lima)}
+.lp-s{grid-column:1 / -1;font-size:10.5px;color:var(--tx3)}
+
+/* abas internas de um cartão */
+.abas{display:flex;gap:4px;background:var(--sf2);border-radius:12px;padding:3px;margin:2px 0 12px;
+      overflow-x:auto}
+.abas button{flex:1 0 auto;background:none;border:0;color:var(--tx3);font:inherit;font-size:12.5px;
+             padding:8px 12px;border-radius:9px;cursor:pointer;white-space:nowrap;min-height:36px}
+.abas button.on{background:var(--sf3);color:var(--tx)}
+
+/* linha de transações */
+.tx{display:flex;align-items:center;gap:11px;padding:10px 0;border-bottom:1px solid var(--ln)}
+.tx:last-child{border-bottom:0}
+.tx .ic{width:32px;height:32px;border-radius:50%;flex:none;display:flex;align-items:center;
+        justify-content:center;font-size:14px;background:var(--sf3);color:var(--tx2)}
+.tx .c{min-width:0;flex:1}
+.tx .n{font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tx .d{font-size:10.5px;color:var(--tx3);margin-top:2px}
+.tx .v{font-size:13px;font-variant-numeric:tabular-nums;font-weight:500;flex:none}
+
+/* fichas de esporte, como a régua de ícones da referência */
+.esp-f{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}
+.esp-f button{background:var(--sf2);border:1px solid var(--ln2);border-radius:999px;
+              padding:6px 12px;font-size:11.5px;color:var(--tx2);cursor:pointer;min-height:32px}
+.esp-f button.on{background:var(--lima-d);border-color:var(--lima);color:var(--lima)}
