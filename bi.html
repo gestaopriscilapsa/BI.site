@@ -29,108 +29,26 @@
 
 <main>
   <!-- ===================== VISÃO GERAL ===================== -->
-  <section class="tela on" id="telaGeral">
-    <div class="dest" id="destaques"></div>
-    <div class="grade">
-      <div class="card c6">
-        <div class="pergunta">Quais mercados tiveram melhor ROI?</div>
-        <p class="base" id="baseRoi">—</p>
-        <div class="barras" id="barrasRoi"></div>
-      </div>
-      <div class="card c6">
-        <div class="pergunta">Quais mercados somaram mais unidades líquidas?</div>
-        <p class="base" id="baseUni">—</p>
-        <div class="barras" id="barrasUni"></div>
-      </div>
-      <div class="card c6">
-        <div class="pergunta">Qual foi a taxa de vitória por mercado?</div>
-        <p class="base" id="baseVit">—</p>
-        <div class="barras" id="barrasVit"></div>
-      </div>
-      <div class="card c6">
-        <div class="pergunta">Qual foi a odd média de entrada?</div>
-        <p class="base" id="baseOdd">—</p>
-        <div class="barras" id="barrasOdd"></div>
-      </div>
-      <div class="card c12">
-        <div class="pergunta">Resumo por mercado</div>
-        <p class="base" id="baseResumo">—</p>
-        <div class="rolar"><table class="tab" id="tabResumo"></table></div>
-      </div>
-    </div>
-  </section>
+  
 
   <!-- ===================== MERCADOS ===================== -->
-  <section class="tela" id="telaMercados">
-    <div class="card">
-      <label class="lb" for="selAgrup">Comparar por</label>
-      <select class="campo" id="selAgrup">
-        <option value="mercado">Mercado e seleção</option>
-        <option value="campeonato">Campeonato</option>
-        <option value="partida">Partida</option>
-        <option value="fonte">Fonte de postagem</option>
-      </select>
-      <label class="lb" for="selMetrica">Métrica</label>
-      <select class="campo" id="selMetrica">
-        <option value="pago">Total pago</option>
-        <option value="lucro">Lucro dos apostadores (R$)</option>
-        <option value="unidades">Unidades líquidas</option>
-        <option value="roi">ROI</option>
-        <option value="casa">Resultado bruto da plataforma</option>
-      </select>
-      <label class="lb" for="inpMin">Volume mínimo (apostas liquidadas)</label>
-      <input class="campo" id="inpMin" type="number" min="1" value="10">
-    </div>
-    <div class="card">
-      <div class="pergunta" id="tituloMerc">—</div>
-      <p class="base" id="baseMerc">—</p>
-      <div class="barras" id="barrasMerc"></div>
-    </div>
-  </section>
+  
 
   <!-- ===================== AO VIVO ===================== -->
-  <section class="tela" id="telaComercial">
+  <section class="tela on" id="telaExecutiva"></section>
+
+<section class="tela" id="telaRentabilidade"></section>
+
+<section class="tela" id="telaEsportivo"></section>
+
+<section class="tela" id="telaOperacao"></section>
+
+<section class="tela" id="telaComercial">
   <div id="comercialCorpo"></div>
 </section>
 
-<section class="tela" id="telaVivo">
-    <input class="campo" id="buscaTime" type="search" placeholder="Buscar time…" style="margin-bottom:11px">
-    <div class="seg">
-      <button id="ordMov" class="on">Maior movimento</button>
-      <button id="ordHora">Horário</button>
-    </div>
-    <div class="lista" id="listaVivo" style="margin-top:12px"></div>
-  </section>
-
   <!-- ===================== BANCA ===================== -->
-  <section class="tela" id="telaBanca">
-    <div class="seg" style="margin-bottom:12px">
-      <button data-gran="dia" class="on">Diário</button>
-      <button data-gran="semana">Semanal</button>
-      <button data-gran="mes">Mensal</button>
-    </div>
-    <div class="dest" id="destBanca"></div>
-    <div class="card">
-      <div class="pergunta" id="tituloBanca">Como evoluiu o resultado acumulado?</div>
-      <p class="base" id="baseBanca">—</p>
-      <svg class="g" id="gBanca" role="img" aria-label="Evolução do resultado acumulado"></svg>
-      <div class="leg">
-        <span><i style="background:#c3f53c"></i>Resultado acumulado da plataforma</span>
-      </div>
-      <div id="tipBanca" class="base" style="margin-top:10px">Toque em um ponto para ver o período.</div>
-    </div>
-    <div class="card">
-      <div class="pergunta">Qual foi a taxa de vitória ao longo do tempo?</div>
-      <p class="base" id="baseVitTempo">—</p>
-      <div class="barras" id="barrasVitTempo"></div>
-    </div>
-    <div class="card">
-      <div class="pergunta">Adiantamentos e transferências</div>
-      <p class="base" id="baseLanc">—</p>
-      <div class="barras" id="barrasLanc"></div>
-      <div class="nota" id="notaBanca"></div>
-    </div>
-  </section>
+  
 </main>
 
 <div id="folha" role="dialog" aria-modal="true" aria-label="Filtros">
@@ -152,15 +70,19 @@
   <main id="detCorpo"></main>
 </div>
 
+<div id="verbete"></div>
+
 <nav id="nav">
-  <button data-tela="geral" class="on"><span class="ic" aria-hidden="true">▦</span>Visão geral</button>
-  <button data-tela="mercados"><span class="ic" aria-hidden="true">◫</span>Mercados</button>
+  <button data-tela="executiva" class="on"><span class="ic" aria-hidden="true">▦</span>Executiva</button>
   <button data-tela="comercial"><span class="ic" aria-hidden="true">◧</span>Comercial</button>
-  <button data-tela="vivo"><span class="ic" aria-hidden="true">◉</span>Ao vivo</button>
-  <button data-tela="banca"><span class="ic" aria-hidden="true">▧</span>Banca</button>
+  <button data-tela="rentabilidade"><span class="ic" aria-hidden="true">◫</span>Rentabilidade</button>
+  <button data-tela="esportivo"><span class="ic" aria-hidden="true">◉</span>Esportivo</button>
+  <button data-tela="operacao"><span class="ic" aria-hidden="true">▧</span>Operação</button>
 </nav>
 
+<script src="assets/dicionario.js" defer></script>
 <script src="assets/comercial.js" defer></script>
+<script src="assets/md.js" defer></script>
 <script src="assets/bi.js"></script>
 </body>
 </html>
