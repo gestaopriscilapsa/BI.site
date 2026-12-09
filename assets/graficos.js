@@ -184,3 +184,44 @@ function legenda(itens) {
   ].filter(Boolean))));
   return l;
 }
+
+/* ------------------------------------------------------------- medidor
+   Arco semicircular com o número no centro: um indicador de destaque,
+   não uma série. Usado para hold e margem, que são proporções de 0 a 1. */
+function medidor(host, fatias, opc) {
+  opc = opc || {};
+  host.innerHTML = '';
+  const uteis = fatias.filter(f => f.valor > 0);
+  const total = uteis.reduce((t, f) => t + f.valor, 0);
+  if (!total) { host.appendChild(semDados(opc.vazio || 'filtros')); return; }
+  const W = 300, R = 128, r = 92, cx = 150, cy = 150;
+  const g = sv('svg', { viewBox: '0 0 ' + W + ' 182', class: 'gx gx-med', role: 'img' });
+  g.appendChild(sv('title', {})).textContent = opc.titulo || 'Composição';
+  let ang = Math.PI;
+  const vao = 0.02;
+  uteis.forEach((f, i) => {
+    const frac = f.valor / total;
+    const a0 = ang + vao / 2, a1 = ang + frac * Math.PI - vao / 2;
+    ang += frac * Math.PI;
+    if (a1 <= a0) return;
+    const p = (ra, a) => [cx + ra * Math.cos(a), cy + ra * Math.sin(a)];
+    const [x0, y0] = p(R, a0), [x1, y1] = p(R, a1), [x2, y2] = p(r, a1), [x3, y3] = p(r, a0);
+    const d = 'M' + x0 + ' ' + y0 + 'A' + R + ' ' + R + ' 0 0 1 ' + x1 + ' ' + y1 +
+              'L' + x2 + ' ' + y2 + 'A' + r + ' ' + r + ' 0 0 0 ' + x3 + ' ' + y3 + 'Z';
+    const path = sv('path', { d: d, fill: f.cor || cor(i), class: 'gx-fatia' });
+    path.appendChild(sv('title', {})).textContent =
+      f.rotulo + ': ' + (opc.fmt || din)(f.valor) + ' (' + (frac * 100).toFixed(1).replace('.', ',') + '%)';
+    g.appendChild(path);
+  });
+  const t1 = sv('text', { x: cx, y: cy - 16, class: 'gx-med-v', 'text-anchor': 'middle' });
+  t1.textContent = opc.centro != null ? opc.centro : (opc.fmt || din)(total);
+  g.appendChild(t1);
+  const t2 = sv('text', { x: cx, y: cy + 8, class: 'gx-centro-s', 'text-anchor': 'middle' });
+  t2.textContent = opc.rotulo || '';
+  g.appendChild(t2);
+  host.appendChild(g);
+  host.appendChild(legenda(uteis.map((f, i) => ({
+    nome: f.rotulo, c: f.cor || cor(i),
+    v: (opc.fmt || din)(f.valor) + ' · ' + (f.valor / total * 100).toFixed(0) + '%'
+  }))));
+}

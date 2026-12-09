@@ -24,6 +24,17 @@ async function resumoPeriodo() {
   finally { RES.carregando = false; }
 }
 
+/* cartão de destaque no formato da referência: ícone, rótulo, número grande
+   e uma régua de cor que diz o sinal sem depender só do texto */
+function cartaoCor(id, icone, tom, valor, sub) {
+  return el('div', { class: 'dc ' + tom }, [
+    el('div', { class: 'ic' }, icone),
+    el('div', { class: 'r' }, rot(id)),
+    el('div', { class: 'v' }, valor),
+    sub ? el('div', { class: 's' }, sub) : null,
+    el('div', { class: 'barra' })
+  ].filter(Boolean));
+}
 function cartao(id, valor, sub, cls) {
   return el('div', { class: 'd' }, [
     el('div', { class: 'r' }, rot(id)),
@@ -48,7 +59,7 @@ function pintaExecutiva() {
   host.innerHTML = '';
   host.appendChild(cabecalhoPainel('executiva'));
   const F = S.fatos;
-  if (!F) { host.appendChild(semDados('carregando')); return; }
+  if (!F) { host.appendChild(carregandoComForma()); return; }
 
   const R = recorte();
   const todos = R.simples.concat(R.multiplos);
@@ -59,15 +70,16 @@ function pintaExecutiva() {
   const emitidos = todos.length + (F.cancelados || []).length;
   const volume = todos.reduce((t, r) => t + r.stake, 0);
 
-  const g = el('div', { class: 'dest' });
-  g.appendChild(cartao('volume', din(volume), int(todos.length) + ' bilhetes válidos'));
-  g.appendChild(cartao('ticket', todos.length ? din(volume / todos.length) : 'N/A',
-    'volume ÷ bilhetes válidos'));
-  g.appendChild(cartao('apostadoFinalizado', din(m.stake), int(m.n) + ' bilhetes liquidados'));
-  g.appendChild(cartao('premios', din(m.pago), 'inclui a devolução da entrada'));
-  g.appendChild(cartao('ggr', din(m.casa), 'hold ' + pcg(m.stake > 0 ? m.casa / m.stake : null),
-    sinalCls(m.casa)));
-  g.appendChild(cartao('aberto', din(apostadoAberto), int(abertos.length) + ' bilhetes em aberto'));
+  const g = el('div', { class: 'dest-cor' });
+  g.appendChild(cartaoCor('volume', '◎', 'lima', din(volume),
+    int(todos.length) + ' bilhetes válidos · ticket ' +
+    (todos.length ? din(volume / todos.length) : 'N/A')));
+  g.appendChild(cartaoCor('apostadoFinalizado', '▣', 'neutro', din(m.stake),
+    int(m.n) + ' bilhetes liquidados'));
+  g.appendChild(cartaoCor('ggr', '◭', m.casa >= 0 ? 'lima' : 'rubro', din(m.casa),
+    'hold ' + pcg(m.stake > 0 ? m.casa / m.stake : null) + ' · prêmios ' + din(m.pago)));
+  g.appendChild(cartaoCor('aberto', '◷', 'ambar', din(apostadoAberto),
+    int(abertos.length) + ' bilhetes · obrigação até ' + din(potencial)));
   host.appendChild(g);
 
   /* comissões e resultado vêm do Caixa, não dos bilhetes */
@@ -176,11 +188,11 @@ function pintaExecutiva() {
     'tem desfecho e fica fora do resultado.'));
   const hr = el('div', {});
   comp.appendChild(hr);
-  rosca(hr, [
-    { rotulo: 'Prêmios apurados', valor: m.pago },
-    { rotulo: 'GGR', valor: Math.max(0, m.casa) },
-    { rotulo: 'Em aberto', valor: apostadoAberto }
-  ], { centro: 'apostado no período' });
+  medidor(hr, [
+    { rotulo: 'Prêmios apurados', valor: m.pago, cor: CORES[2] },
+    { rotulo: 'GGR', valor: Math.max(0, m.casa), cor: '#86ad22' },
+    { rotulo: 'Em aberto', valor: apostadoAberto, cor: CORES[3] }
+  ], { centro: din(volume), rotulo: 'apostado no período' });
   if (m.casa < 0) comp.appendChild(declara('O GGR do período é negativo (' + din(m.casa) +
     '), então não ocupa fatia: os prêmios superaram o apostado liquidado.'));
   host.appendChild(comp);
@@ -214,6 +226,40 @@ function pintaExecutiva() {
 
   host.appendChild(avisoSemFonte('custos'));
   host.appendChild(avisoSemFonte('risco'));
+}
+
+/* carregamento com forma e progresso: a leitura de um dia inteiro leva
+   minutos, e tela preta não informa nada */
+function carregandoComForma() {
+  const n = el('div');
+  const esq = el('div', { class: 'esq' });
+  for (let i = 0; i < 4; i++) esq.appendChild(el('div', { class: 'esq-c' }));
+  n.appendChild(esq);
+  const p = el('div', { class: 'prog' });
+  p.appendChild(el('b', {}, 'Lendo a operação na API'));
+  p.appendChild(el('p', {},
+    'Primeiro os bilhetes, depois as seleções de cada um. Um dia movimentado tem ' +
+    'dezenas de milhares de seleções, e a API entrega mil por vez — por isso demora. ' +
+    'Pode deixar aberto: a tela se preenche sozinha quando terminar.'));
+  const tr = el('div', { class: 'tr' });
+  const barra = el('i', { style: 'width:6%' });
+  tr.appendChild(barra);
+  p.appendChild(tr);
+  const nota = el('div', { class: 'n' }, $('#rotEstado') ? $('#rotEstado').textContent : 'iniciando');
+  p.appendChild(nota);
+  /* acompanha o mesmo texto de estado que o cabeçalho já mostra */
+  const t = setInterval(() => {
+    if (!document.body.contains(nota)) { clearInterval(t); return; }
+    const txt = $('#rotEstado') ? $('#rotEstado').textContent : '';
+    nota.textContent = txt;
+    const m = /([\d.]+)/.exec(txt);
+    if (m) {
+      const v = Number(m[1].replace(/\./g, ''));
+      if (!isNaN(v)) barra.style.width = Math.min(96, 6 + Math.log10(Math.max(1, v)) * 20) + '%';
+    }
+  }, 600);
+  n.appendChild(p);
+  return n;
 }
 
 /* ====================================================== 3. RENTABILIDADE */
