@@ -222,10 +222,9 @@ svg.g{display:block;width:100%;height:auto;touch-action:pan-y}
 .ren-c b{font-weight:500}
 .ren-c span{font-variant-numeric:tabular-nums;font-weight:500}
 .ren-c .pos{color:var(--pos)}.ren-c .neg{color:var(--neg)}
-.ren-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 6px}
+.ren-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:9px 8px}
 .ren-g>div{min-width:0}
-.ren-g i{display:block;font-style:normal;font-size:10.5px;color:var(--tx3);
-         overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ren-g i{display:block;font-style:normal;font-size:10.5px;color:var(--tx3);line-height:1.3}
 .ren-g u{display:block;text-decoration:none;font-size:13.5px;margin-top:2px;
          font-variant-numeric:tabular-nums}
 .ren-g u.pos{color:var(--pos)}.ren-g u.neg{color:var(--neg)}
@@ -317,7 +316,6 @@ svg.g{display:block;width:100%;height:auto;touch-action:pan-y}
   main{max-width:1040px}
   .dest{grid-template-columns:repeat(3,minmax(0,1fr))}
   .ren{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-  .ren-g{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 
 @media (min-width:1180px){
@@ -333,4 +331,21 @@ svg.g{display:block;width:100%;height:auto;touch-action:pan-y}
 /* tablet em pé e celular grande: dois cartões de número por linha já é o padrão */
 @media (max-width:759px){
   main{padding:14px 14px calc(var(--nav) + 18px)}
+}
+
+/* seletor rolável de esporte */
+.seg-rol{overflow-x:auto;-webkit-overflow-scrolling:touch;flex-wrap:nowrap;scrollbar-width:thin}
+.seg-rol button{white-space:nowrap;flex:0 0 auto}
+
+/* ------------------------------------------------------------ camadas
+   Com o menu lateral à mostra, nada pode cobri-lo: as folhas, o detalhe e
+   o verbete começam depois dele e ficam abaixo dele na pilha. */
+@media (min-width:760px){
+  #folha,#verbete,#det{left:214px}
+  #folha{align-items:center}
+  .folha-c{border-radius:16px;max-width:560px;margin:0 auto;max-height:82vh}
+  #lado{z-index:200}
+}
+@media (min-width:1180px){
+  #folha,#verbete,#det{left:238px}
 }

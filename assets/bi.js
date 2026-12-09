@@ -71,6 +71,23 @@ const brData = s => s ? s.split('-').reverse().join('/') : '—';
 const N = v => (v == null || v === '') ? 0 : Number(v);
 const dorme = ms => new Promise(r => setTimeout(r, ms));
 const FONTES = { WEB: 'Site', MOBILE: 'Celular' };
+/* a API devolve a chave do esporte; o nome legível fica aqui, e o que não
+   estiver mapeado aparece com a própria chave, nunca como "outros" */
+const ESPORTES = {
+  soccer: 'Futebol', football: 'Futebol americano', basketball: 'Basquete',
+  tennis: 'Tênis', volleyball: 'Vôlei', baseball: 'Beisebol', hockey: 'Hóquei',
+  mma: 'MMA', boxing: 'Boxe', esports: 'E-sports', cricket: 'Críquete',
+  handball: 'Handebol', rugby: 'Rúgbi', futsal: 'Futsal', table_tennis: 'Tênis de mesa',
+  darts: 'Dardos', snooker: 'Sinuca', golf: 'Golfe', motorsport: 'Automobilismo'
+};
+const nomeEsp = k => ESPORTES[String(k || '').toLowerCase()] || k || 'não informado';
+/* um bilhete pode cruzar esportes: isso é um grupo próprio, não um chute */
+function nomeEsporte(conj) {
+  if (!conj || !conj.size) return 'não informado';
+  if (conj.size > 1) return 'Múltipla multiesporte';
+  return nomeEsp(Array.from(conj)[0]);
+}
+
 const MODOS = { PREMATCH: 'Pré-jogo', PRE_MATCH: 'Pré-jogo', 'PRE-MATCH': 'Pré-jogo',
                 LIVE: 'Ao vivo', MIXED: 'Misto', MIX: 'Misto' };
 const fonteNome = c => FONTES[c] || c || '—';
@@ -79,7 +96,7 @@ const fonteNome = c => FONTES[c] || c || '—';
 const S = {
   tela: 'executiva',
   de: hoje(), ate: hoje(), rotPeriodo: 'Hoje',
-  fLiga: '', fMercado: '', fSelecao: '', fTipo: '', fFonte: '', fModo: '', fBanca: '',
+  fLiga: '', fMercado: '', fSelecao: '', fTipo: '', fFonte: '', fModo: '', fBanca: '', fEsporte: '',
   minVol: 10, valorUnidade: 0, unidadeAuto: true,
   agrup: 'mercado', metrica: 'pago', granBanca: 'dia',
   destaqueSel: null,
@@ -196,7 +213,7 @@ async function carregarFatos(aviso) {
     if (aviso) aviso('bilhetes: ' + int(bil.size));
   }, aviso);
 
-  const cont = new Map(), prim = new Map();
+  const cont = new Map(), prim = new Map(), esportes = new Map();
   const partidas = new Map();
   let lidas = 0;
   await percorre('ticket-selections', { from: S.de, to: S.ate, pageSize: PG }, lote => {
@@ -204,6 +221,11 @@ async function carregarFatos(aviso) {
       lidas++;
       cont.set(s.ticketId, (cont.get(s.ticketId) || 0) + 1);
       if (!prim.has(s.ticketId)) prim.set(s.ticketId, s);
+      const esp = s.sport || s.sportName || s.sportKey || null;
+      if (esp) {
+        if (!esportes.has(s.ticketId)) esportes.set(s.ticketId, new Set());
+        esportes.get(s.ticketId).add(esp);
+      }
       const b = bil.get(s.ticketId);
       const mid = s.matchId || '?';
       let p = partidas.get(mid);
@@ -251,7 +273,7 @@ async function carregarFatos(aviso) {
       horaPag: b.mudado ? new Date(b.mudado).getHours() : null,
       st: b.st, liquidado: liquidado, stake: b.stake, pago: b.pago, odd: b.odd,
       canal: b.canal, metodo: b.metodo, modo: b.modo, user: b.user, pernas: q,
-      cod: b.cod
+      cod: b.cod, esporte: nomeEsporte(esportes.get(id))
     };
     if (q === 1 && sel) {
       simples.push(Object.assign(base, {
@@ -284,6 +306,7 @@ async function carregarFatos(aviso) {
 
 /* --------------------------------------------------- filtros e recortes */
 function passaFiltro(f, ehSimples) {
+  if (S.fEsporte && f.esporte !== S.fEsporte) return false;
   if (S.fBanca && f.user !== S.fBanca) return false;
   if (S.fFonte && f.canal !== S.fFonte) return false;
   if (S.fModo && f.modo !== S.fModo) return false;
@@ -305,7 +328,7 @@ function recorte() {
   };
 }
 function contaFiltros() {
-  return ['fLiga', 'fMercado', 'fSelecao', 'fTipo', 'fFonte', 'fModo', 'fBanca']
+  return ['fLiga', 'fMercado', 'fSelecao', 'fTipo', 'fFonte', 'fModo', 'fBanca', 'fEsporte']
     .filter(k => S[k]).length;
 }
 
@@ -460,7 +483,13 @@ function pintaChips() {
   if (S.fFonte) add(fonteNome(S.fFonte), () => { S.fFonte = ''; });
   if (S.fModo) add(MODOS[S.fModo] || S.fModo, () => { S.fModo = ''; });
   if (S.fBanca) add('Banca: ' + nomeDe('user', S.fBanca), () => { S.fBanca = ''; });
-  c.appendChild(el('span', { class: 'chip neutro' }, 'Futebol'));
+  if (S.fEsporte) add(S.fEsporte, () => { S.fEsporte = ''; });
+  else {
+    const F = S.fatos;
+    const n = F ? new Set(F.simples.concat(F.multiplos).map(r => r.esporte)).size : 0;
+    c.appendChild(el('span', { class: 'chip neutro' },
+      n > 1 ? n + ' esportes' : (F ? (F.simples[0] || F.multiplos[0] || {}).esporte || 'todos' : 'todos')));
+  }
   c.appendChild(el('span', { class: 'chip neutro' }, S.rotPeriodo));
 }
 function nomeDe(tipo, id) {
@@ -1146,6 +1175,7 @@ function opcoes(campo) {
   F.simples.concat(F.multiplos).forEach(r => {
     if (campo === 'fonte' && r.canal) m.set(r.canal, fonteNome(r.canal));
     if (campo === 'modo' && r.modo) m.set(r.modo, MODOS[r.modo] || r.modo);
+    if (campo === 'esporte' && r.esporte) m.set(r.esporte, r.esporte);
   });
   return m;
 }
@@ -1177,9 +1207,6 @@ function abreFolha(qual) {
     abrir(); return;
   }
 
-  c.appendChild(el('p', { class: 'base' },
-    'Esporte: Futebol. É a única modalidade da operação, então o controle fica recolhido.'));
-
   const sel = (rot, campo, atual) => {
     c.appendChild(el('label', { class: 'lb' }, rot));
     const s = el('select', { class: 'campo' }, el('option', { value: '' }, 'todos'));
@@ -1187,6 +1214,10 @@ function abreFolha(qual) {
       .forEach(([id, n]) => { const o = el('option', { value: id }, n); if (id === atual) o.selected = true; s.appendChild(o); });
     c.appendChild(s); return s;
   };
+  const sEsp = sel('Esporte', 'esporte', S.fEsporte);
+  c.appendChild(el('p', { class: 'base', style: 'margin-top:6px' },
+    'Os esportes vêm das seleções lidas no período. Um bilhete que cruza esportes aparece ' +
+    'como “Múltipla multiesporte”, para não ser contado duas vezes.'));
   const sLiga = sel('Campeonato', 'liga', S.fLiga);
   const sMerc = sel('Tipo de mercado', 'mercado', S.fMercado);
   const sSel = sel('Seleção e linha', 'selecao', S.fSelecao);
@@ -1225,6 +1256,7 @@ function abreFolha(qual) {
   S.aplica = () => {
     S.fLiga = sLiga.value; S.fMercado = sMerc.value; S.fSelecao = sSel.value;
     S.fTipo = sTipo.value; S.fFonte = sFonte.value; S.fModo = sModo.value;
+    S.fEsporte = sEsp.value;
     const t = inB.value.trim().toLowerCase();
     const u = t ? (S.usuarios || []).find(x => x.nome.toLowerCase() === t)
                   || (S.usuarios || []).find(x => x.nome.toLowerCase().indexOf(t) >= 0) : null;
@@ -1236,7 +1268,7 @@ function abreFolha(qual) {
     guarda(); pintaTudo();
   };
   S.limpa = () => {
-    S.fLiga = S.fMercado = S.fSelecao = S.fTipo = S.fFonte = S.fModo = S.fBanca = '';
+    S.fLiga = S.fMercado = S.fSelecao = S.fTipo = S.fFonte = S.fModo = S.fBanca = S.fEsporte = '';
     S.minVol = 10; S.unidadeAuto = true; S.valorUnidade = 0; S.destaqueSel = null;
     guarda(); pintaTudo();
   };
@@ -1327,7 +1359,9 @@ function ligar() {
     S.minVol = Math.max(1, Number(e.target.value) || 1); guarda(); pintaTela(); pintaChips(); });
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
-    if ($('#folha').classList.contains('on')) fechaFolha();
+    const vb = $('#verbete');
+    if (vb && vb.classList.contains('on')) vb.classList.remove('on');
+    else if ($('#folha').classList.contains('on')) fechaFolha();
     else if ($('#det').classList.contains('on')) fechaDet();
   });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) carregarLeve(); });

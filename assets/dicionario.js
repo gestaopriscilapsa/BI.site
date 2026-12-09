@@ -80,6 +80,32 @@ const DIC = {
          'A API não oferece probabilidade, então não há exposição modelada.'
   },
 
+  ganhos: {
+    nome: 'Bilhetes ganhos',
+    formula: 'Bilhetes com situação WON: soma do apostado e do prêmio creditado.',
+    fonte: 'Bilhetes',
+    obs: 'O prêmio já inclui a devolução da entrada, então o custo líquido é prêmio menos apostado.'
+  },
+  perdidos: {
+    nome: 'Bilhetes perdidos',
+    formula: 'Bilhetes com situação LOST: soma do apostado, sem prêmio.',
+    fonte: 'Bilhetes',
+    obs: 'O apostado fica integralmente com a casa.'
+  },
+  encerrados: {
+    nome: 'Encerrados antes',
+    formula: 'Bilhetes com situação CASHED_OUT: soma do apostado e do valor devolvido.',
+    fonte: 'Bilhetes',
+    obs: 'Encerramento antecipado a pedido do apostador, antes do fim do evento.'
+  },
+  esporte: {
+    nome: 'Esporte do bilhete',
+    formula: 'Esporte das seleções do bilhete. Quando o bilhete cruza esportes, ' +
+             'ele vira o grupo “Múltipla multiesporte”.',
+    fonte: 'Seleções (campo sport)',
+    obs: 'Classificação exata e sem dupla contagem: cada bilhete entra em um grupo só.'
+  },
+
   /* ------------------------------------------------------------ comercial */
   'COM-01': {
     nome: 'Evolução de volume, bilhetes e ticket médio',
@@ -254,6 +280,11 @@ function abreVerbete(id) {
   ].filter(Boolean)));
   f.classList.add('on');
 }
+/* tocar fora fecha */
+document.addEventListener('click', e => {
+  const f = $('#verbete');
+  if (f && e.target === f) f.classList.remove('on');
+});
 function avisoSemFonte(qual) {
   return el('div', { class: 'semfonte' }, [
     el('b', {}, 'Sem fonte na API'),

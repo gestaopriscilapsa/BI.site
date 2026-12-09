@@ -113,6 +113,46 @@ function pintaExecutiva() {
     'Bilhete e seleção são grãos separados: o valor de uma múltipla não é repetido por partida.'));
   host.appendChild(q);
 
+  /* como os liquidados terminaram: ganho, perdido e encerrado antes */
+  const porSt = st => todos.filter(r => r.liquidado && r.st === st);
+  const gan = porSt('WON'), per = porSt('LOST'), enc = porSt('CASHED_OUT');
+  const soma = (l, c) => l.reduce((t, r) => t + r[c], 0);
+  const des = cartaoCard('Como os bilhetes liquidados terminaram?', 'apostadoFinalizado');
+  des.appendChild(el('p', { class: 'base' },
+    'Os três desfechos somam o apostado finalizado. Anulados e cancelados não entram.'));
+  const gd = el('div', { class: 'ren' });
+  [['Ganhos', 'ganhos', gan, 'g'], ['Perdidos', 'perdidos', per, 'p'],
+   ['Encerrados antes', 'encerrados', enc, 'a']].forEach(([rotulo, verb, lista, cl]) => {
+    const ap = soma(lista, 'stake'), pg = soma(lista, 'pago');
+    const bl = el('div', { class: 'ren-s' });
+    bl.appendChild(el('div', { class: 'ren-c' }, [
+      el('b', {}, rot(verb, rotulo)),
+      el('span', { class: sinalCls(ap - pg) }, din(ap - pg))
+    ]));
+    const gg = el('div', { class: 'ren-g' });
+    const cel = (r, v, c2) => gg.appendChild(el('div', {}, [el('i', {}, r), el('u', { class: c2 || '' }, v)]));
+    cel('Bilhetes', int(lista.length));
+    cel('Participação', pcg(m.n ? lista.length / m.n : null, 0));
+    cel('Apostado', din(ap));
+    cel('Pago', din(pg));
+    cel('Resultado casa', din(ap - pg), sinalCls(ap - pg));
+    cel('Hold', pcg(ap > 0 ? (ap - pg) / ap : null));
+    bl.appendChild(gg);
+    gd.appendChild(bl);
+  });
+  des.appendChild(gd);
+  const hd = el('div', {});
+  des.appendChild(hd);
+  rosca(hd, [
+    { rotulo: 'Ganhos', valor: soma(gan, 'stake') },
+    { rotulo: 'Perdidos', valor: soma(per, 'stake') },
+    { rotulo: 'Encerrados antes', valor: soma(enc, 'stake') }
+  ], { centro: 'apostado finalizado' });
+  des.appendChild(declara('Fonte: bilhetes do período, pelas situações WON, LOST e ' +
+    'CASHED_OUT da API. “Resultado casa” é o apostado menos o que foi pago — ' +
+    'nos ganhos ele é naturalmente negativo.'));
+  host.appendChild(des);
+
   /* composição do apostado: para onde o dinheiro do período foi */
   const comp = cartaoCard('Como o apostado do período se divide?');
   comp.appendChild(el('p', { class: 'base' },
@@ -339,20 +379,59 @@ function pintaEsportivo() {
       'e só têm atribuição exata em bilhete de uma seleção — por isso vêm depois, com a base declarada.')
   ]));
 
-  const comp = cartaoCard('De onde vem o apostado?', 'ESP-06');
+  /* seletor de esporte: os que existem no período, com a contagem ao lado */
+  const esportes = new Map();
+  todos.forEach(r => esportes.set(r.esporte, (esportes.get(r.esporte) || 0) + r.stake));
+  const ordEsp = Array.from(esportes.entries()).sort((a, b) => b[1] - a[1]);
+  const selE = el('div', { class: 'seg seg-rol' });
+  const botaoE = (valor, texto) => {
+    const b = el('button', { class: S.fEsporte === valor ? 'on' : '' }, texto);
+    b.addEventListener('click', () => { S.fEsporte = valor; guarda(); pintaTudo(); });
+    return b;
+  };
+  selE.appendChild(botaoE('', 'Todos os esportes'));
+  ordEsp.forEach(([nome, v]) => selE.appendChild(botaoE(nome, nome)));
+  const ce = el('div', { class: 'card' });
+  ce.appendChild(el('div', { class: 'pergunta' }, rot('esporte', 'Esporte analisado')));
+  ce.appendChild(el('p', { class: 'base' },
+    'Os esportes abaixo são os que aparecem nas seleções lidas no período. ' +
+    'O que você escolher aqui vale para todo o painel.'));
+  ce.appendChild(selE);
+  host.appendChild(ce);
+
+  /* rosca por esporte */
+  const comp = cartaoCard('De onde vem o apostado, por esporte?', 'esporte');
+  comp.appendChild(el('p', { class: 'base' },
+    'Soma do valor apostado de cada bilhete válido do período, agrupada pelo esporte ' +
+    'das suas seleções. Cada bilhete entra em um grupo só, então as fatias somam o ' +
+    'apostado inteiro.'));
   const hc = el('div', {});
   comp.appendChild(hc);
+  rosca(hc, ordEsp.map(([nome, v]) => ({ rotulo: nome, valor: v })),
+    { centro: 'apostado no período' });
+  comp.appendChild(declara('Fonte: campo sport das seleções, cruzado com o valor de ' +
+    'entrada do bilhete. Bilhete que cruza esportes forma o grupo “Múltipla ' +
+    'multiesporte”, em vez de ser repartido por chute. Anulados e cancelados ficam de fora.'));
+  host.appendChild(comp);
+
+  /* rosca por número de seleções */
+  const compS = cartaoCard('E por número de seleções?', 'ESP-07');
+  compS.appendChild(el('p', { class: 'base' },
+    'Mesma soma de valor apostado, agora agrupada por quantas seleções o bilhete tem.'));
+  const hs = el('div', {});
+  compS.appendChild(hs);
   const porPernas = new Map();
   todos.forEach(r => {
     const k = faixaPernas(r.pernas);
     porPernas.set(k, (porPernas.get(k) || 0) + r.stake);
   });
-  rosca(hc, ['1 seleção', '2 seleções', '3 seleções', '4 seleções', '5 ou mais']
+  rosca(hs, ['1 seleção', '2 seleções', '3 seleções', '4 seleções', '5 ou mais']
     .map(k => ({ rotulo: k, valor: porPernas.get(k) || 0 })),
     { centro: 'apostado no período' });
-  comp.appendChild(declara('Número de seleções é propriedade do bilhete, então esta ' +
-    'divisão cobre todo o apostado do período.'));
-  host.appendChild(comp);
+  compS.appendChild(declara('Fonte: contagem de seleções por bilhete, somada ao valor de ' +
+    'entrada. Número de seleções é propriedade do bilhete, então esta divisão cobre ' +
+    'todo o apostado do período.'));
+  host.appendChild(compS);
 
   host.appendChild(blocoDimensao('Simples ou múltipla?', 'ESP-06', todos,
     r => r.pernas <= 1 ? 'Simples' : 'Múltipla', ['Simples', 'Múltipla']));
@@ -364,6 +443,8 @@ function pintaEsportivo() {
   host.appendChild(blocoDimensao('Qual faixa de cotação?', 'ESP-08', todos,
     r => faixaOdd(r.odd),
     ['até 1,50', '1,50 a 2,00', '2,00 a 3,00', '3,00 a 5,00', '5,00 a 10,00', '10,00 ou mais', 'sem cotação']));
+
+  host.appendChild(blocoDimensao('Resultado por esporte', 'esporte', todos, r => r.esporte));
 
   host.appendChild(blocoDimensao('Pré-jogo, ao vivo ou misto?', 'ESP-05', todos,
     r => MODOS[r.modo] || r.modo || 'não informado'));
