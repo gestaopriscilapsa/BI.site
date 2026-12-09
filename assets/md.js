@@ -70,6 +70,30 @@ function pintaExecutiva() {
   const emitidos = todos.length + (F.cancelados || []).length;
   const volume = todos.reduce((t, r) => t + r.stake, 0);
 
+  /* período sem movimento não é falha: é um dia que ainda não começou a girar */
+  if (!todos.length) {
+    const v = el('div', { class: 'card' });
+    v.appendChild(el('div', { class: 'pergunta' }, 'Este período ainda não tem movimento'));
+    v.appendChild(el('p', { class: 'base' },
+      'A leitura foi feita e a API respondeu: ' + S.rotPeriodo + ' não registra bilhete válido ' +
+      'até agora. A operação fecha o dia pelo fuso ' + ((S.ctx && S.ctx.fuso) || 'da plataforma') +
+      ', onde agora são ' +
+      (S.ctx && S.ctx.fuso
+        ? new Date().toLocaleTimeString('pt-BR', { timeZone: S.ctx.fuso, hour: '2-digit', minute: '2-digit' })
+        : new Date().toLocaleTimeString('pt-BR')) + '.'));
+    const bs = el('div', { style: 'display:flex;gap:9px;flex-wrap:wrap' });
+    PERIODOS().filter(p => ['Ontem', 'Semana atual', 'Últimas 6 semanas'].indexOf(p.rotulo) >= 0)
+      .forEach(p => {
+        const b = el('button', { class: 'btn' }, 'Ver ' + p.rotulo.toLowerCase());
+        b.addEventListener('click', () => {
+          S.de = p.de; S.ate = p.ate; S.rotPeriodo = p.rotulo; carregar();
+        });
+        bs.appendChild(b);
+      });
+    v.appendChild(bs);
+    host.appendChild(v);
+  }
+
   const g = el('div', { class: 'dest-cor' });
   g.appendChild(cartaoCor('volume', '◎', 'lima', din(volume),
     int(todos.length) + ' bilhetes válidos · ticket ' +

@@ -198,10 +198,32 @@ async function percorre(caminho, params, aoLote, aviso) {
   return n;
 }
 
+/* a API limita o intervalo por consulta (maxDateRangeDays). Períodos maiores
+   são lidos em janelas e somados, em vez de serem recusados. */
+function janelasDoPeriodo() {
+  const teto = (S.ctx && S.ctx.tetoDias) || 31;
+  const out = [];
+  let ini = S.de;
+  while (difDias(ini, S.ate) >= 0) {
+    const fim = difDias(ini, S.ate) + 1 > teto ? maisDias(ini, teto - 1) : S.ate;
+    out.push({ de: ini, ate: fim });
+    ini = maisDias(fim, 1);
+    if (out.length > 24) break;
+  }
+  return out.length ? out : [{ de: S.de, ate: S.ate }];
+}
+async function percorreJanelas(caminho, extras, aoLote, aviso) {
+  const js = janelasDoPeriodo();
+  for (let i = 0; i < js.length; i++) {
+    const p = Object.assign({ from: js[i].de, to: js[i].ate, pageSize: PG }, extras || {});
+    await percorre(caminho, p, aoLote, aviso);
+  }
+}
+
 /* ======================================================= carregamento */
 async function carregarFatos(aviso) {
   const bil = new Map();
-  await percorre('tickets', { from: S.de, to: S.ate, pageSize: PG }, lote => {
+  await percorreJanelas('tickets', null, lote => {
     lote.forEach(t => bil.set(t.id, {
       id: t.id, st: t.status, stake: N(t.stake), pago: N(t.grossPrizeOutflow),
       odd: t.totalOdds != null && t.totalOdds !== '' ? Number(t.totalOdds) : null,
@@ -216,7 +238,7 @@ async function carregarFatos(aviso) {
   const cont = new Map(), prim = new Map(), esportes = new Map(), liqEm = new Map();
   const partidas = new Map();
   let lidas = 0;
-  await percorre('ticket-selections', { from: S.de, to: S.ate, pageSize: PG }, lote => {
+  await percorreJanelas('ticket-selections', null, lote => {
     lote.forEach(s => {
       lidas++;
       cont.set(s.ticketId, (cont.get(s.ticketId) || 0) + 1);
@@ -295,7 +317,7 @@ async function carregarFatos(aviso) {
 
   let lancamentos = [];
   try {
-    await percorre('cash-entries', { from: S.de, to: S.ate, pageSize: PG }, lote => {
+    await percorreJanelas('cash-entries', null, lote => {
       lote.forEach(l => lancamentos.push({
         tipo: l.type, status: l.status, valor: N(l.amount),
         dia: (l.occurredAt || l.createdAt || '').slice(0, 10),
@@ -1194,16 +1216,48 @@ function opcoes(campo) {
   });
   return m;
 }
+/* períodos da seção 5 do MD, calculados sobre o calendário da operação */
+function iniSemana(d) {
+  const ini = (S.ctx && S.ctx.inicioSemana != null) ? S.ctx.inicioSemana : 1;
+  const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  x.setDate(x.getDate() - ((x.getDay() - ini + 7) % 7));
+  return x;
+}
+function PERIODOS() {
+  const h = new Date();
+  const s0 = iniSemana(h);
+  const sAnt = new Date(s0); sAnt.setDate(sAnt.getDate() - 7);
+  const seisAtras = new Date(s0); seisAtras.setDate(seisAtras.getDate() - 35);
+  const m0 = new Date(h.getFullYear(), h.getMonth(), 1);
+  const mAnt0 = new Date(h.getFullYear(), h.getMonth() - 1, 1);
+  const mAnt1 = new Date(h.getFullYear(), h.getMonth(), 0);
+  return [
+    { rotulo: 'Hoje', de: hoje(), ate: hoje() },
+    { rotulo: 'Ontem', de: maisDias(hoje(), -1), ate: maisDias(hoje(), -1) },
+    { rotulo: 'Semana atual', de: iso(s0), ate: hoje() },
+    { rotulo: 'Semana anterior', de: iso(sAnt), ate: maisDias(iso(s0), -1) },
+    { rotulo: 'Últimas 6 semanas', de: iso(seisAtras), ate: hoje() },
+    { rotulo: 'Mês atual', de: iso(m0), ate: hoje() },
+    { rotulo: 'Mês anterior', de: iso(mAnt0), ate: iso(mAnt1) }
+  ];
+}
 function abreFolha(qual) {
   const c = $('#folhaCorpo');
   c.innerHTML = '';
   $('#folhaTitulo').textContent = qual === 'periodo' ? 'Período' : 'Filtros';
   if (qual === 'periodo') {
-    [['Hoje', 0, 0], ['Ontem', -1, -1], ['Últimos 7 dias', -6, 0], ['Últimos 15 dias', -14, 0],
-     ['Últimos 30 dias', -29, 0]].forEach(([rot, a, b]) => {
-      c.appendChild(el('button', { class: 'btn', style: 'width:100%;margin-bottom:9px;text-align:left',
-        onclick: () => { S.de = maisDias(hoje(), a); S.ate = maisDias(hoje(), b); S.rotPeriodo = rot;
-                         fechaFolha(); carregar(); } }, rot));
+    /* os períodos que a base de conhecimento pede, na seção de filtros globais.
+       A semana segue o caixaWeekStartsOn declarado pela própria API. */
+    PERIODOS().forEach(p => {
+      const b = el('button', { class: 'btn', style: 'width:100%;margin-bottom:9px;text-align:left' },
+        [document.createTextNode(p.rotulo),
+         el('span', { style: 'color:var(--tx3);font-size:12px;margin-left:8px' },
+           p.de === p.ate ? brData(p.de) : brData(p.de) + ' a ' + brData(p.ate))]);
+      b.addEventListener('click', () => {
+        S.de = p.de; S.ate = p.ate; S.rotPeriodo = p.rotulo;
+        fechaFolha(); carregar();
+      });
+      c.appendChild(b);
     });
     c.appendChild(el('label', { class: 'lb' }, 'De'));
     const fi = el('input', { class: 'campo', type: 'date', value: S.de }); c.appendChild(fi);
