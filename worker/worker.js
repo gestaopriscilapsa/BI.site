@@ -13,8 +13,9 @@
  *   ANALYTICS_TOKEN  (secreta)  token da API da 01BETS
  *   BI_USUARIO       (secreta)  nome de usuario para entrar no painel
  *   BI_SENHA         (secreta)  senha para entrar no painel
- *   BI_CHAVE         (secreta)  frase longa qualquer, usada para assinar a
- *                               sessao; trocar esta frase desconecta todo mundo
+ *   BI_CHAVE         (secreta, opcional) frase longa qualquer que assina a
+ *                               sessao; sem ela, a assinatura e derivada da
+ *                               senha, e trocar a senha desconecta todo mundo
  *   HORAS_SESSAO     (texto, opcional) duracao da sessao; padrao 12
  *
  * Somente leitura. So repassa GET para a API.
@@ -86,8 +87,17 @@ function cookieDe(request, nome) {
   }
   return null;
 }
+/* A chave que assina a sessao pode ser definida a parte, em BI_CHAVE. Se nao
+   for, ela e derivada da propria senha: assim basta cadastrar usuario, senha e
+   token. Trocar a senha passa a invalidar as sessoes abertas, o que e o
+   comportamento desejavel de qualquer forma. */
+function chaveDe(env) {
+  if (env.BI_CHAVE) return env.BI_CHAVE;
+  if (env.BI_SENHA) return 'bi01:assinatura:' + env.BI_SENHA;
+  return null;
+}
 async function valida(request, env) {
-  const chave = env.BI_CHAVE;
+  const chave = chaveDe(env);
   if (!chave) return false;
   const v = cookieDe(request, COOKIE);
   if (!v) return false;
@@ -98,8 +108,11 @@ async function valida(request, env) {
   return iguais(sig, esperada);
 }
 async function entrar(request, env) {
-  if (!env.BI_USUARIO || !env.BI_SENHA || !env.BI_CHAVE) {
-    return html(paginaEntrar('Este painel ainda nao foi configurado: faltam BI_USUARIO, BI_SENHA ou BI_CHAVE no Worker.'), 500);
+  const faltam = [];
+  if (!env.BI_USUARIO) faltam.push('BI_USUARIO');
+  if (!env.BI_SENHA) faltam.push('BI_SENHA');
+  if (faltam.length) {
+    return html(paginaEntrar('Este painel ainda nao foi configurado: falta ' + faltam.join(' e ') + ' no Worker.'), 500);
   }
   let f;
   try { f = await request.formData(); } catch (e) { return html(paginaEntrar('Nao deu para ler o formulario.'), 400); }
@@ -115,7 +128,7 @@ async function entrar(request, env) {
   }
   const horas = Number(env.HORAS_SESSAO || 12) || 12;
   const exp = Math.floor(Date.now() / 1000) + horas * 3600;
-  const sig = await assina(String(exp), env.BI_CHAVE);
+  const sig = await assina(String(exp), chaveDe(env));
   return new Response(null, {
     status: 302,
     headers: {
